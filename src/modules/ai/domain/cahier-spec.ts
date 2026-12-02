@@ -68,9 +68,17 @@ Règles de contenu :
 - Chaque section porte une idée, pas un thème. Titre = conclusion, pas étiquette.
 - Les chiffres du document source sont conservés tels quels. Tu n'inventes JAMAIS un chiffre.
   Si le document n'en contient pas, laisse "kpis" et "charts" vides.
-- "keyFindings" : 3 à 5 constats actionnables, chacun vérifiable dans le document.
-- "charts" : uniquement si le document contient des séries chiffrées comparables.
-- "quote" : seulement si le document contient une citation marquante.
+- \"keyFindings\" : 3 à 5 constats actionnables, chacun vérifiable dans le document.
+- \"charts\" : uniquement si le document contient des séries chiffrées comparables.
+- \"quote\" : seulement si le document contient une citation marquante.
+
+Cardinalités — impératives, un dépassement fait rejeter toute la réponse :
+- \"keyFindings\" : 3 à 6 éléments, 320 caractères maximum chacun.
+- \"sections\" : 1 à 8 éléments ; chaque \"body\" fait 20 à 1 800 caractères ; \"bullets\" : 6 maximum.
+- \"kpis\" : 0 à 4 éléments, JAMAIS plus de 4. Choisis les quatre indicateurs les plus décisifs
+  et laisse tomber les autres, même si le document en contient davantage.
+- \"charts\" : 0 à 2 éléments ; chaque \"data\" contient 2 à 8 points.
+- \"title\" : 120 caractères maximum.
 
 Réponds STRICTEMENT en JSON avec ce schéma :
 {"title":string,"subtitle":string,"keyFindings":string[],"sections":[{"title":string,"body":string,"bullets":string[]}],"kpis":[{"label":string,"value":string,"delta":string}],"charts":[{"type":"bar"|"line"|"pie","title":string,"data":[{"label":string,"value":number}]}],"quote":{"text":string,"author":string},"contact":{"website":string,"phone":string,"email":string}}`;
@@ -102,4 +110,34 @@ export function buildUserPrompt(input: {
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+export type SpecAttempt =
+  | { readonly ok: true; readonly spec: CahierSpec }
+  | { readonly ok: false; readonly issue: string };
+
+/**
+ * Analyse la sortie du modèle sans jamais la rafistoler.
+ *
+ * Les trois premiers problèmes suffisent à guider une reprise : au-delà, le
+ * message devient un mur de texte que le modèle ignore aussi bien.
+ */
+export function parseCahierSpec(text: string): SpecAttempt {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return { ok: false, issue: "la réponse n'était pas un JSON exploitable." };
+  }
+
+  const parsed = cahierSpecSchema.safeParse(raw);
+  if (parsed.success) return { ok: true, spec: parsed.data };
+
+  return {
+    ok: false,
+    issue: parsed.error.issues
+      .slice(0, 3)
+      .map((issue) => `${issue.path.join(".") || "(racine)"} : ${issue.message}`)
+      .join(" ; "),
+  };
 }

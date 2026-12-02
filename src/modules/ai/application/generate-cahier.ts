@@ -19,7 +19,7 @@ import { estimateCostUsd, generateJson, resolveLlm } from "@/lib/ai/provider";
 import {
   SYSTEM_PROMPT,
   buildUserPrompt,
-  cahierSpecSchema,
+  parseCahierSpec,
 } from "@/modules/ai/domain/cahier-spec";
 import { buildCahierPages } from "@/modules/ai/domain/cahier-layout";
 
@@ -68,37 +68,47 @@ export async function generateCahier(
   const targetPages = Math.min(10, Math.max(4, input.targetPages));
   const language = input.language ?? "fr";
 
-  const llm = await generateJson(
-    SYSTEM_PROMPT,
-    buildUserPrompt({
-      documentText: text,
-      targetPages,
-      language,
-      organizationName: ctx.organization.name,
-      projectTitle: input.title,
-    }),
-    { temperature: 0.3, maxTokens: 4096 },
-  );
+  const userPrompt = buildUserPrompt({
+    documentText: text,
+    targetPages,
+    language,
+    organizationName: ctx.organization.name,
+    projectTitle: input.title,
+  });
 
-  const costUsd = estimateCostUsd(llm.model, llm.usage);
+  const llm = await generateJson(SYSTEM_PROMPT, userPrompt, {
+    temperature: 0.3,
+    maxTokens: 4096,
+  });
+
+  let costUsd = estimateCostUsd(llm.model, llm.usage);
   const limit = Number(process.env.AI_MAX_COST_USD_PER_JOB ?? 0.75);
-  if (costUsd > limit) throw new AiBudgetExceededError(costUsd, limit);
 
-  let raw: unknown;
-  try {
-    raw = JSON.parse(llm.text);
-  } catch {
-    throw new Error("Le modèle a renvoyé un JSON invalide.");
-  }
+  let attempt = parseCahierSpec(llm.text);
 
-  const parsed = cahierSpecSchema.safeParse(raw);
-  if (!parsed.success) {
-    throw new Error(
-      `Contenu IA incomplet : ${parsed.error.issues[0]?.path.join(".") ?? "structure"} — ${parsed.error.issues[0]?.message ?? ""}`,
+  // Une seule reprise, et seulement si le budget le permet.
+  //
+  // Constaté en production : le modèle rend parfois 5 KPI là où le schéma en
+  // accepte 4. Renvoyer l'erreur telle quelle à l'utilisateur serait inutile —
+  // il n'a aucun moyen de corriger la sortie d'un modèle. On lui renvoie donc
+  // l'écart exact, une fois, puis on revalide. Jamais de troncature muette :
+  // si la seconde réponse échoue aussi, l'appel échoue.
+  if (!attempt.ok && costUsd <= limit) {
+    const retry = await generateJson(
+      SYSTEM_PROMPT,
+      `${userPrompt}\n\n---\nTa réponse précédente a été refusée par la validation :\n${attempt.issue}\nRenvoie le JSON complet corrigé, sans commentaire ni texte autour.`,
+      { temperature: 0.1, maxTokens: 4096 },
     );
+    costUsd += estimateCostUsd(retry.model, retry.usage);
+    attempt = parseCahierSpec(retry.text);
   }
 
-  const spec = parsed.data;
+  if (costUsd > limit) throw new AiBudgetExceededError(costUsd, limit);
+  if (!attempt.ok) {
+    throw new Error(`Contenu IA invalide après reprise : ${attempt.issue}`);
+  }
+
+  const spec = attempt.spec;
   const pages = buildCahierPages(spec, {
     brand: ctx.organization.name,
     targetPages,
