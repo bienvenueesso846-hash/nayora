@@ -149,7 +149,23 @@ CREATE POLICY public_ingestion ON analytics_events
 -- impossible. Leur isolation repose sur la requête elle-même (`userId`), pas
 -- sur le moteur — une limite assumée, pas un oubli.
 
--- 7. Force : le propriétaire est lui aussi soumis aux politiques --------------
+-- 7. Force — NE PAS ACTIVER EN L'ÉTAT -----------------------------------------
+--
+-- Constat du 2026-12 : armer FORCE rend le studio aveugle. `asTenant()` ne pose
+-- que le contexte applicatif (AsyncLocalStorage) ; il n'exécute jamais
+-- `set_config('app.current_org_id')`, qui est local à une transaction. Les 15
+-- sites qui l'utilisent lisent donc zéro ligne dès que la RLS filtre, et
+-- l'éditeur répond 404.
+--
+-- Prérequis avant d'armer : refactorer ces 15 sites vers `withTenant(ctx, tx => …)`
+-- afin que la requête s'exécute dans la transaction qui porte le contexte.
+-- Tant que ce n'est pas fait, ce bloc reste inactif : les politiques ci-dessus
+-- sont installées mais contournées, le rôle applicatif étant propriétaire.
+--
+-- À réactiver seulement après vérification des quatre parcours : connexion,
+-- studio, éditeur, lecteur public.
+--
+-- Force : le propriétaire est lui aussi soumis aux politiques --------------
 --
 -- Sans FORCE, PostgreSQL exempte le propriétaire des tables de la RLS. Le rôle
 -- applicatif étant propriétaire, `ENABLE` seul ne filtrait rien : mesuré, cinq
