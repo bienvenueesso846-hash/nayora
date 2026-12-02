@@ -87,6 +87,27 @@ const HISTORY_LIMIT = 30;
 /** Marque une projection Fabric comme représentante d'un élément persisté. */
 type ProjectedObject = fabric.Object & { elementId?: string };
 
+/** Identifiant stable d'un objet, pour le panneau de calques. */
+type LayeredObject = fabric.Object & { layerId?: string; text?: string };
+
+function layerKey(object: fabric.Object, index: number): string {
+  return (object as LayeredObject).layerId ?? `idx-${index}`;
+}
+
+function describeLayer(object: fabric.Object): string {
+  const typed = object as LayeredObject;
+  if ((object as ProjectedObject).elementId) return "Élément interactif";
+  if (typeof typed.text === "string" && typed.text.trim()) {
+    const label = typed.text.trim().replace(/\s+/g, " ");
+    return label.length > 22 ? `${label.slice(0, 22)}…` : label;
+  }
+  if (object.type === "rect") return "Forme";
+  if (object.type === "ellipse") return "Cercle";
+  if (object.type === "image") return "Image";
+  if (object.type === "textbox") return "Texte";
+  return object.type ?? "Objet";
+}
+
 const KIND_BUTTON_LABEL: Record<ElementKind, string> = {
   QR: "QR code",
   BUTTON_WHATSAPP: "WhatsApp",
@@ -112,6 +133,8 @@ export function EditorShell({
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   /** Force le rendu de l'inspecteur quand un record change hors state React. */
   const [, setDraftTick] = useState(0);
+  /** Instantané de la pile d'objets, pour le panneau de calques. */
+  const [layers, setLayers] = useState<Array<{ key: string; label: string; active: boolean }>>([]);
 
   const canvasRef = useRef<fabric.Canvas | null>(null);
   const revisionRef = useRef(project.revision);
@@ -125,6 +148,8 @@ export function EditorShell({
    * propre ref, indexée par identifiant stable. Une page quittée puis rouverte
    * retrouve ses CTA sans dépendre de la sérialisation Fabric.
    */
+  /** Permet à `commit` de rafraîchir les calques sans dépendre de l'ordre. */
+  const refreshLayersRef = useRef<() => void>(() => {});
   const elementsRef = useRef<Record<string, EditorElement>>(
     Object.fromEntries(initialElements.map((element) => [element.id, element])),
   );
@@ -336,8 +361,107 @@ export function EditorShell({
     if (history.stack.length > HISTORY_LIMIT) history.stack.shift();
     history.index = history.stack.length - 1;
 
+    refreshLayersRef.current();
     schedule(pages);
   }, [activePage, captureGeometry, pages, schedule]);
+
+  const addShape = useCallback(
+    (kind: "rect" | "ellipse") => {
+      const canvas = canvasRef.current;
+      if (!canvas || !activePage) return;
+
+      const size = Math.round(Math.min(activePage.widthPx, activePage.heightPx) * 0.22);
+      const base = {
+        left: Math.round((activePage.widthPx - size) / 2),
+        top: Math.round((activePage.heightPx - size) / 2),
+        width: size,
+        height: kind === "ellipse" ? size : Math.round(size * 0.62),
+        fill: kind === "ellipse" ? "#C6A15B" : "rgba(198, 161, 91, 0.18)",
+        stroke: "#C6A15B",
+        strokeWidth: 4,
+        selectable: true,
+      };
+
+      const shape =
+        kind === "ellipse" ? new fabric.Ellipse(base) : new fabric.Rect({ ...base, rx: 12, ry: 12 });
+
+      (shape as LayeredObject).layerId = globalThis.crypto.randomUUID();
+      canvas.add(shape);
+      canvas.setActiveObject(shape);
+      canvas.requestRenderAll();
+      commit();
+    },
+    [activePage, commit],
+  );
+
+  /**
+   * Ordre d'empilement. Fabric ne conserve pas d'index : l'ordre du tableau
+   * `getObjects()` *est* le z-index. Déplacer un objet revient donc à changer
+   * sa position dans ce tableau, ce que font ces quatre opérations.
+   */
+  const reorderLayer = useCallback(
+    (action: "front" | "forward" | "backward" | "back") => {
+      const canvas = canvasRef.current;
+      const target = canvas?.getActiveObject();
+      if (!canvas || !target) return;
+
+      if (action === "front") canvas.bringToFront(target);
+      else if (action === "forward") canvas.bringForward(target);
+      else if (action === "backward") canvas.sendBackwards(target);
+      else canvas.sendToBack(target);
+
+      canvas.requestRenderAll();
+      commit();
+    },
+    [commit],
+  );
+
+  const selectLayer = useCallback((key: string) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const found = canvas
+      .getObjects()
+      .map((object, index) => ({ object, index }))
+      .find(({ object, index }) => layerKey(object, index) === key);
+    if (found) {
+      canvas.setActiveObject(found.object);
+      canvas.requestRenderAll();
+    }
+  }, []);
+
+  /** Rafraîchit la liste : le premier affiché est le plus haut dans la pile. */
+  refreshLayersRef.current = () => {
+    const live = canvasRef.current;
+    if (!live) return;
+    const selected = new Set(live.getActiveObjects());
+    setLayers(
+      live
+        .getObjects()
+        .map((object, index) => ({
+          key: layerKey(object, index),
+          label: describeLayer(object),
+          active: selected.has(object),
+        }))
+        .reverse(),
+    );
+  };
+
+  const refreshLayers = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const selected = new Set(canvas.getActiveObjects());
+    setLayers(
+      canvas
+        .getObjects()
+        .map((object, index) => ({
+          key: layerKey(object, index),
+          label: describeLayer(object),
+          active: selected.has(object),
+        }))
+        .reverse(),
+    );
+  }, []);
+
 
   // --- Outils ---------------------------------------------------------------
 
@@ -353,6 +477,7 @@ export function EditorShell({
       fill: "#0C0E13",
       lineHeight: 1.25,
     });
+    (text as LayeredObject).layerId = globalThis.crypto.randomUUID();
     canvas.add(text);
     canvas.setActiveObject(text);
     canvas.requestRenderAll();
@@ -370,6 +495,7 @@ export function EditorShell({
       fill: "#C6A15B",
       selectable: true,
     });
+    (rule as LayeredObject).layerId = globalThis.crypto.randomUUID();
     canvas.add(rule);
     canvas.setActiveObject(rule);
     canvas.requestRenderAll();
@@ -840,9 +966,11 @@ export function EditorShell({
               }}
               onAfterLoad={(canvas) => {
                 syncProjections(canvas, activePage.id);
+                refreshLayersRef.current();
               }}
               onSelectionChange={(ids) => {
                 setSelectedElementId(ids.find((id) => elementsRef.current[id]) ?? null);
+                refreshLayersRef.current();
               }}
               onSceneChange={commit}
             />
@@ -869,6 +997,20 @@ export function EditorShell({
                 className="rounded border border-white/15 px-2 py-2 text-caption text-paper-100 hover:bg-white/10"
               >
                 Filet
+              </button>
+              <button
+                type="button"
+                onClick={() => addShape("rect")}
+                className="rounded border border-white/15 px-2 py-2 text-caption text-paper-100 hover:bg-white/10"
+              >
+                Rectangle
+              </button>
+              <button
+                type="button"
+                onClick={() => addShape("ellipse")}
+                className="rounded border border-white/15 px-2 py-2 text-caption text-paper-100 hover:bg-white/10"
+              >
+                Cercle
               </button>
             </div>
             <label className="mt-1.5 block cursor-pointer rounded border border-white/15 px-2 py-2 text-center text-caption text-paper-100 hover:bg-white/10">
@@ -993,6 +1135,54 @@ export function EditorShell({
                 ) : null}
               </div>
             ) : null}
+          </div>
+
+          <div className="h-px bg-white/10" />
+
+          {/* Ordre d'empilement : le premier de la liste est le plus haut. */}
+          <div>
+            <p className="font-mono text-[0.55rem] uppercase tracking-[0.14em] text-paper-200/40">
+              Calques
+            </p>
+            <div className="mt-2 grid grid-cols-4 gap-1">
+              {([
+                ["front", "1er"],
+                ["forward", "Avant"],
+                ["backward", "Arrière"],
+                ["back", "Fond"],
+              ] as const).map(([action, label]) => (
+                <button
+                  key={action}
+                  type="button"
+                  onClick={() => reorderLayer(action)}
+                  className="rounded border border-white/15 px-1 py-1.5 text-[0.6rem] text-paper-100 hover:bg-white/10"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <ul className="mt-2 max-h-40 space-y-0.5 overflow-y-auto">
+              {layers.length === 0 ? (
+                <li className="px-1 text-[0.6rem] text-paper-200/35">Aucun objet sur cette page.</li>
+              ) : (
+                layers.map((layer) => (
+                  <li key={layer.key}>
+                    <button
+                      type="button"
+                      onClick={() => selectLayer(layer.key)}
+                      className={cn(
+                        "w-full truncate rounded px-2 py-1 text-left text-[0.65rem] transition-colors",
+                        layer.active
+                          ? "bg-brass-500/20 text-brass-200"
+                          : "text-paper-200/60 hover:bg-white/5 hover:text-paper-100",
+                      )}
+                    >
+                      {layer.label}
+                    </button>
+                  </li>
+                ))
+              )}
+            </ul>
           </div>
 
           <div className="h-px bg-white/10" />
