@@ -73,7 +73,7 @@ export async function POST(request: Request, { params }: { params: { projectId: 
         }),
         prisma.project.findUniqueOrThrow({
           where: { id: params.projectId },
-          select: { title: true, slug: true, updatedAt: true },
+          select: { title: true, slug: true, updatedAt: true, organization: { select: { name: true } } },
         }),
       ]);
 
@@ -123,6 +123,7 @@ export async function POST(request: Request, { params }: { params: { projectId: 
               allowDownload: body.allowDownload ?? false,
               firstPublishedAt: new Date(),
               seoTitle: project.title,
+              readerSettings: { brandName: project.organization.name },
             },
             select: { publicId: true },
           });

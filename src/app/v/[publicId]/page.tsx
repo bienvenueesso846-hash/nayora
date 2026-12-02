@@ -29,6 +29,17 @@ interface SnapshotElement {
   zIndex: number;
 }
 
+/**
+ * Marque affichée sous le titre. Elle est figée dans `readerSettings` à la
+ * diffusion : c'est ce qui permet au lecteur public de ne jamais interroger
+ * `projects`, dont l'accès est restreint au tenant.
+ */
+function brandOf(publication: { readerSettings: unknown; project: { title: string } | null }): string {
+  const settings = (publication.readerSettings ?? {}) as Record<string, unknown>;
+  const stored = typeof settings.brandName === "string" ? settings.brandName : "";
+  return stored || publication.project?.title || "NAYORA";
+}
+
 async function loadPublication(publicId: string) {
   return basePrisma.publication.findUnique({
     where: { publicId },
@@ -40,7 +51,10 @@ async function loadPublication(publicId: string) {
       allowDownload: true,
       seoTitle: true,
       seoDescription: true,
-      project: { select: { title: true, organization: { select: { name: true } } } },
+      // La marque est recopiée dans la publication à la diffusion : le lecteur
+      // public n'a ainsi plus besoin de lire `projects`, table isolée par RLS.
+      readerSettings: true,
+      project: { select: { title: true } },
       version: { select: { snapshot: true } },
     },
   });
@@ -54,7 +68,7 @@ export async function generateMetadata({
   const publication = await loadPublication(params.publicId);
   if (!publication) return { title: "Document introuvable" };
 
-  const title = publication.seoTitle ?? publication.project.title;
+  const title = publication.seoTitle ?? publication.project?.title ?? "Cahier";
   return {
     title,
     description:
@@ -111,8 +125,8 @@ export default async function ReaderPage({ params }: { params: { publicId: strin
       <Flipbook
         publicId={publication.publicId}
         pages={pages}
-        title={publication.seoTitle ?? publication.project.title}
-        brand={publication.project.organization.name}
+        title={publication.seoTitle ?? publication.project?.title ?? "Cahier"}
+        brand={brandOf(publication)}
         allowDownload={publication.allowDownload}
       />
     </main>
