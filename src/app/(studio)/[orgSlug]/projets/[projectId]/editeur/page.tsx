@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { asTenant, requireOrg } from "@/lib/auth/session";
+import { toBrandTokens } from "@/modules/brand/domain/brand-tokens";
 import { prisma } from "@/lib/db/prisma";
 import {
   EditorShell,
@@ -16,8 +17,12 @@ export default async function EditorPage({
 }) {
   const ctx = await requireOrg(params.orgSlug);
 
-  const project = await asTenant(ctx, (db) =>
-    db.project.findFirst({
+  // Le brand kit par défaut est lu en même temps que le projet : une seule
+  // transaction, donc un seul contexte tenant, et pas de fenêtre où l'un existe
+  // sans l'autre.
+  const { project, brandKit } = await asTenant(ctx, async (db) => {
+    const [loadedProject, loadedKit] = await Promise.all([
+      db.project.findFirst({
       where: { id: params.projectId, deletedAt: null },
       select: {
         id: true,
@@ -57,8 +62,14 @@ export default async function EditorPage({
           },
         },
       },
-    }),
-  );
+      }),
+      db.brandKit.findFirst({
+        where: { organizationId: ctx.organization.id, isDefault: true },
+        select: { colors: true, fonts: true },
+      }),
+    ]);
+    return { project: loadedProject, brandKit: loadedKit };
+  });
 
   if (!project) notFound();
 
@@ -94,6 +105,8 @@ export default async function EditorPage({
     })),
   );
 
+  const brand = toBrandTokens(brandKit?.colors, brandKit?.fonts);
+
   return (
     <EditorShell
       orgSlug={ctx.organization.slug}
@@ -104,6 +117,7 @@ export default async function EditorPage({
       }}
       initialPages={initialPages}
       initialElements={initialElements}
+      brand={brand}
       initialPublicId={
         project.publication?.status === "LIVE" ? project.publication.publicId : null
       }

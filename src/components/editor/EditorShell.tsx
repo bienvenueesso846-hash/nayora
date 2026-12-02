@@ -13,6 +13,10 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CanvasStage } from "@/components/editor/CanvasStage";
 import {
+  DEFAULT_BRAND,
+  type BrandTokens,
+} from "@/modules/brand/domain/brand-tokens";
+import {
   PropertyPanel,
   type SelectionStyle,
   type StylePatch,
@@ -85,6 +89,8 @@ export interface EditorShellProps {
   project: { id: string; title: string; revision: number };
   initialPages: EditorPage[];
   initialElements?: EditorElement[];
+  /** Jetons du brand kit par défaut ; repli neutre s'il n'y en a pas. */
+  brand?: BrandTokens;
   initialPublicId: string | null;
 }
 
@@ -128,6 +134,7 @@ export function EditorShell({
   project,
   initialPages,
   initialElements = [],
+  brand = DEFAULT_BRAND,
   initialPublicId,
 }: EditorShellProps) {
   const [pages, setPages] = useState<EditorPage[]>(initialPages);
@@ -280,7 +287,7 @@ export function EditorShell({
       width: Math.max(40, bounds.width - Math.min(bounds.height * 0.42, 52) * 1.1 - 40),
       fontSize,
       lineHeight: 1.15,
-      fontFamily: "Inter",
+      fontFamily: brand.bodyFont,
       fill: preset.ink,
     });
 
@@ -305,7 +312,7 @@ export function EditorShell({
     projected.id = record.id;
 
     return group;
-  }, [pages]);
+  }, [brand.bodyFont, pages]);
 
   /** Redessine toutes les projections de la page — jamais plus, jamais moins. */
   const syncProjections = useCallback(
@@ -481,7 +488,7 @@ export function EditorShell({
         top: Math.round((activePage.heightPx - size) / 2),
         width: size,
         height: kind === "ellipse" ? size : Math.round(size * 0.62),
-        fill: kind === "ellipse" ? "#C6A15B" : "rgba(198, 161, 91, 0.18)",
+        fill: kind === "ellipse" ? brand.palette[0] : "rgba(198, 161, 91, 0.18)",
         stroke: "#C6A15B",
         strokeWidth: 4,
         selectable: true,
@@ -496,7 +503,7 @@ export function EditorShell({
       canvas.requestRenderAll();
       commit();
     },
-    [activePage, commit],
+    [activePage, brand.palette, commit],
   );
 
   /**
@@ -578,8 +585,8 @@ export function EditorShell({
       top: 320,
       width: Math.min(1600, activePage.widthPx - 440),
       fontSize: 72,
-      fontFamily: "Georgia",
-      fill: "#0C0E13",
+      fontFamily: brand.bodyFont,
+      fill: brand.palette[1] ?? "#0C0E13",
       lineHeight: 1.25,
     });
     (text as LayeredObject).layerId = globalThis.crypto.randomUUID();
@@ -587,7 +594,7 @@ export function EditorShell({
     canvas.setActiveObject(text);
     canvas.requestRenderAll();
     commit();
-  }, [activePage, commit]);
+  }, [activePage, brand.bodyFont, brand.palette, commit]);
 
   const addRule = useCallback(() => {
     const canvas = canvasRef.current;
@@ -1246,7 +1253,12 @@ export function EditorShell({
 
           <div className="h-px bg-white/10" />
 
-          <PropertyPanel selection={selectionStyle} onChange={applyStyle} />
+          <PropertyPanel
+            selection={selectionStyle}
+            onChange={applyStyle}
+            palette={brand.palette}
+            fonts={brand.fonts}
+          />
 
           <div className="h-px bg-white/10" />
 

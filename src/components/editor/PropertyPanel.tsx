@@ -64,9 +64,15 @@ const inputClass =
 export function PropertyPanel({
   selection,
   onChange,
+  palette = [],
+  fonts = [],
 }: {
   selection: SelectionStyle | null;
   onChange: (patch: StylePatch) => void;
+  /** Couleurs du brand kit, proposées comme pastilles. */
+  palette?: readonly string[];
+  /** Familles du brand kit ; à défaut, la liste générique. */
+  fonts?: readonly string[];
 }) {
   if (!selection || selection.kind === null) {
     return (
@@ -122,6 +128,26 @@ export function PropertyPanel({
           </div>
         ) : null}
 
+        {palette.length > 0 && canFill ? (
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Couleurs de la marque">
+            {palette.map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                title={hex}
+                aria-label={`Appliquer ${hex}`}
+                onClick={() => onChange({ fill: hex })}
+                style={{ backgroundColor: hex }}
+                className={
+                  selection.fill.toUpperCase() === hex.toUpperCase()
+                    ? "h-5 w-5 rounded-full ring-2 ring-brass-300 ring-offset-1 ring-offset-ink-950"
+                    : "h-5 w-5 rounded-full border border-white/25 hover:ring-1 hover:ring-white/40"
+                }
+              />
+            ))}
+          </div>
+        ) : null}
+
         {canStroke ? (
           <Field label={`Épaisseur du contour · ${selection.strokeWidth} px`}>
             <input
@@ -157,11 +183,13 @@ export function PropertyPanel({
                   onChange={(event) => onChange({ fontFamily: event.target.value })}
                   className={inputClass}
                 >
-                  {FONT_CHOICES.map((font) => (
-                    <option key={font.value} value={font.value}>
-                      {font.label}
-                    </option>
-                  ))}
+                  {(fonts.length > 0 ? fonts.map((family) => ({ value: family, label: family })) : FONT_CHOICES).map(
+                    (font) => (
+                      <option key={font.value} value={font.value}>
+                        {font.label}
+                      </option>
+                    ),
+                  )}
                 </select>
               </Field>
               <Field label="Corps">
