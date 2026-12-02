@@ -34,10 +34,9 @@ interface SnapshotElement {
  * diffusion : c'est ce qui permet au lecteur public de ne jamais interroger
  * `projects`, dont l'accès est restreint au tenant.
  */
-function brandOf(publication: { readerSettings: unknown; project: { title: string } | null }): string {
+function brandOf(publication: { readerSettings: unknown }): string {
   const settings = (publication.readerSettings ?? {}) as Record<string, unknown>;
-  const stored = typeof settings.brandName === "string" ? settings.brandName : "";
-  return stored || publication.project?.title || "NAYORA";
+  return typeof settings.brandName === "string" && settings.brandName ? settings.brandName : "NAYORA";
 }
 
 async function loadPublication(publicId: string) {
@@ -52,9 +51,12 @@ async function loadPublication(publicId: string) {
       seoTitle: true,
       seoDescription: true,
       // La marque est recopiée dans la publication à la diffusion : le lecteur
-      // public n'a ainsi plus besoin de lire `projects`, table isolée par RLS.
+      // public n'a plus besoin de lire `projects`, isolée par RLS.
+      //
+      // La relation `project` n'est volontairement PAS sélectionnée : sous RLS,
+      // une relation obligatoire dont la ligne est masquée fait planter le
+      // moteur Prisma (`Option::unwrap()` sur None) au lieu de rendre null.
       readerSettings: true,
-      project: { select: { title: true } },
       version: { select: { snapshot: true } },
     },
   });
@@ -68,7 +70,7 @@ export async function generateMetadata({
   const publication = await loadPublication(params.publicId);
   if (!publication) return { title: "Document introuvable" };
 
-  const title = publication.seoTitle ?? publication.project?.title ?? "Cahier";
+  const title = publication.seoTitle ?? "Cahier";
   return {
     title,
     description:
@@ -125,7 +127,7 @@ export default async function ReaderPage({ params }: { params: { publicId: strin
       <Flipbook
         publicId={publication.publicId}
         pages={pages}
-        title={publication.seoTitle ?? publication.project?.title ?? "Cahier"}
+        title={publication.seoTitle ?? "Cahier"}
         brand={brandOf(publication)}
         allowDownload={publication.allowDownload}
       />
