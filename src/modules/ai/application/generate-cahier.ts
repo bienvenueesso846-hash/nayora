@@ -1,0 +1,192 @@
+/**
+ * Pipeline « document → cahier ».
+ *
+ * Trois étapes, chacune avec une sortie vérifiable :
+ *   1. appel LLM (JSON strict) ;
+ *   2. validation Zod du contenu — un modèle qui hallucine un champ est rejeté,
+ *      jamais « réparé » silencieusement ;
+ *   3. mise en page déterministe, sans modèle.
+ *
+ * Le coût est tracé avant l'écriture : si le job dépasse le plafond configuré,
+ * on refuse plutôt que de découvrir la facture en fin de mois.
+ */
+
+import { Prisma } from "@prisma/client";
+import { asTenant, type OrgContext } from "@/lib/auth/session";
+import { prisma } from "@/lib/db/prisma";
+import { slugify } from "@/lib/utils";
+import { estimateCostUsd, generateJson, resolveLlm } from "@/lib/ai/provider";
+import {
+  SYSTEM_PROMPT,
+  buildUserPrompt,
+  cahierSpecSchema,
+} from "@/modules/ai/domain/cahier-spec";
+import { buildCahierPages } from "@/modules/ai/domain/cahier-layout";
+
+export class AiNotConfiguredError extends Error {
+  constructor() {
+    super("Aucune clé IA configurée (GROQ_API_KEY, OPENAI_API_KEY ou QWEN_API_KEY).");
+    this.name = "AiNotConfiguredError";
+  }
+}
+
+export class AiBudgetExceededError extends Error {
+  constructor(readonly costUsd: number, readonly limitUsd: number) {
+    super(`Coût estimé ${costUsd.toFixed(3)} $ au-delà du plafond ${limitUsd} $.`);
+    this.name = "AiBudgetExceededError";
+  }
+}
+
+export interface GenerateCahierInput {
+  readonly title: string;
+  readonly text: string;
+  readonly targetPages: number;
+  readonly language?: string;
+  readonly documentName?: string;
+}
+
+export interface GenerateCahierResult {
+  readonly projectId: string;
+  readonly pageCount: number;
+  readonly provider: string;
+  readonly model: string;
+  readonly costUsd: number;
+}
+
+export async function generateCahier(
+  ctx: OrgContext,
+  input: GenerateCahierInput,
+): Promise<GenerateCahierResult> {
+  const config = resolveLlm();
+  if (!config) throw new AiNotConfiguredError();
+
+  const text = input.text.trim();
+  if (text.length < 200) {
+    throw new Error("Le document est trop court pour produire une synthèse utile (200 caractères minimum).");
+  }
+
+  const targetPages = Math.min(10, Math.max(4, input.targetPages));
+  const language = input.language ?? "fr";
+
+  const llm = await generateJson(
+    SYSTEM_PROMPT,
+    buildUserPrompt({
+      documentText: text,
+      targetPages,
+      language,
+      organizationName: ctx.organization.name,
+      projectTitle: input.title,
+    }),
+    { temperature: 0.3, maxTokens: 4096 },
+  );
+
+  const costUsd = estimateCostUsd(llm.model, llm.usage);
+  const limit = Number(process.env.AI_MAX_COST_USD_PER_JOB ?? 0.75);
+  if (costUsd > limit) throw new AiBudgetExceededError(costUsd, limit);
+
+  let raw: unknown;
+  try {
+    raw = JSON.parse(llm.text);
+  } catch {
+    throw new Error("Le modèle a renvoyé un JSON invalide.");
+  }
+
+  const parsed = cahierSpecSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error(
+      `Contenu IA incomplet : ${parsed.error.issues[0]?.path.join(".") ?? "structure"} — ${parsed.error.issues[0]?.message ?? ""}`,
+    );
+  }
+
+  const spec = parsed.data;
+  const pages = buildCahierPages(spec, {
+    brand: ctx.organization.name,
+    targetPages,
+  });
+
+  const { projectId, pageCount } = await asTenant(ctx, async () => {
+    const slug = await uniqueSlug(ctx.organization.id, input.title);
+
+    const project = await prisma.project.create({
+      data: {
+        organizationId: ctx.organization.id,
+        createdById: ctx.user.id,
+        title: input.title.slice(0, 120),
+        slug,
+        type: targetPages >= 6 ? "MAGAZINE" : "REPORT",
+        status: "DRAFT",
+        language,
+        settings: {
+          preset: "A4",
+          dpi: 300,
+          bleedMm: 3,
+          safeMm: 5,
+          generatedBy: "ai",
+          provider: llm.model,
+        },
+        pages: {
+          create: pages.map((page) => ({
+            position: page.position,
+            name: page.name,
+            role: page.role,
+            widthPx: 2480,
+            heightPx: 3508,
+            dpi: 300,
+            bleedMm: 3,
+            safeMm: 5,
+            canvasJson: page.canvasJson as unknown as Prisma.InputJsonValue,
+            backgroundColor: page.canvasJson.background,
+          })),
+        },
+      },
+      select: { id: true, pageCount: true },
+    });
+
+    await prisma.aiJob.create({
+      data: {
+        organizationId: ctx.organization.id,
+        projectId: project.id,
+        requestedById: ctx.user.id,
+        type: "LAYOUT_GENERATION",
+        status: "SUCCEEDED",
+        provider: config.provider === "groq" ? "GROQ" : config.provider === "openai" ? "OPENAI" : "QWEN",
+        progress: 100,
+        input: {
+          title: input.title,
+          documentName: input.documentName ?? null,
+          characters: text.length,
+          targetPages,
+        },
+        output: { projectId: project.id, pages: pages.length },
+        tokenInput: llm.usage.inputTokens,
+        tokenOutput: llm.usage.outputTokens,
+        costUsd,
+        startedAt: new Date(),
+        completedAt: new Date(),
+      },
+    });
+
+    return { projectId: project.id, pageCount: project.pageCount };
+  });
+
+  return {
+    projectId,
+    pageCount,
+    provider: config.provider,
+    model: llm.model,
+    costUsd,
+  };
+}
+
+async function uniqueSlug(organizationId: string, title: string): Promise<string> {
+  const base = slugify(title);
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    const candidate = attempt === 0 ? base : `${base}-${attempt + 1}`;
+    const taken = await prisma.project.findFirst({
+      where: { organizationId, slug: candidate },
+      select: { id: true },
+    });
+    if (!taken) return candidate;
+  }
+  return `${base}-${Date.now().toString(36)}`;
+}

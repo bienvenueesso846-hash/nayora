@@ -1,0 +1,89 @@
+# Environnement de développement NAYORA.
+# Trois services et c'est tout : le reste (CDN, IA) est distant.
+#
+#   docker compose up -d
+#   npm run db:migrate && npm run db:deploy
+#
+# Deux rôles PostgreSQL sont créés au premier démarrage :
+#   nayora_migrator  propriétaire des tables (migrations)
+#   nayora_app       rôle applicatif non propriétaire → RLS réellement appliquée
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: nayora-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nayora_migrator
+      POSTGRES_PASSWORD: change-me
+      POSTGRES_DB: nayora
+      # Collation explicite : un tri "fr" côté app et "C" côté base produit
+      # des index de recherche incohérents.
+      POSTGRES_INITDB_ARGS: "--locale-provider=icu --icu-locale=fr-FR --encoding=UTF8"
+    ports:
+      - "5432:5432"
+    volumes:
+      - nayora-pgdata:/var/lib/postgresql/data
+      - ./docker/init/01-roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nayora_migrator -d nayora"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: nayora-redis
+    restart: unless-stopped
+    command: >
+      redis-server
+      --appendonly yes
+      --maxmemory 512mb
+      --maxmemory-policy noeviction
+    ports:
+      - "6379:6379"
+    volumes:
+      - nayora-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    container_name: nayora-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - nayora-minio:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Crée le bucket de développement et applique une politique de lecture CDN.
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 minioadmin minioadmin &&
+      mc mb --ignore-existing local/nayora-dev &&
+      mc anonymous set download local/nayora-dev &&
+      echo 'bucket nayora-dev prêt'
+      "
+
+volumes:
+  nayora-pgdata:
+  nayora-redis:
+  nayora-minio:

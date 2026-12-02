@@ -1,0 +1,140 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { signIn } from "@/auth";
+import { getSessionUser } from "@/lib/auth/session";
+import { registerUser } from "@/modules/identity/application/register";
+
+export const metadata = { title: "Créer un compte" };
+export const dynamic = "force-dynamic";
+
+export default async function RegisterPage({
+  searchParams,
+}: {
+  searchParams: { error?: string; name?: string; email?: string; org?: string };
+}) {
+  const current = await getSessionUser();
+  if (current) redirect("/app");
+
+  async function createAccount(formData: FormData) {
+    "use server";
+
+    const name = String(formData.get("name") ?? "").trim();
+    const email = String(formData.get("email") ?? "").trim();
+    const password = String(formData.get("password") ?? "");
+    const organizationName = String(formData.get("organizationName") ?? "").trim();
+
+    const result = await registerUser({ name, email, password, organizationName });
+    if (!result.ok) {
+      const params = new URLSearchParams({
+        error: result.error,
+        name,
+        email,
+        org: organizationName,
+      });
+      redirect(`/inscription?${params.toString()}`);
+    }
+
+    await signIn("credentials", { email, password, redirectTo: "/app" });
+  }
+
+  const messages: Record<string, string> = {
+    email_taken: "Un compte existe déjà avec cette adresse. Connectez-vous plutôt.",
+    invalid: "Vérifiez les champs : mot de passe de 10 caractères minimum, avec lettre et chiffre.",
+    unknown: "La création a échoué. Réessayez dans un instant.",
+  };
+
+  return (
+    <div>
+      <p className="nayora-label">Première pose</p>
+      <h1 className="mt-3 font-display text-[1.9rem] font-bold leading-tight text-ink-950">
+        Ouvrir votre atelier
+      </h1>
+      <p className="mt-2 text-body text-ink-600">
+        14 jours d'essai. Aucune carte bancaire.
+      </p>
+
+      {searchParams.error ? (
+        <p
+          role="alert"
+          className="mt-6 rounded border border-signal-danger/25 bg-signal-danger/5 px-3 py-2 text-caption text-signal-danger"
+        >
+          {messages[searchParams.error] ?? "Une erreur est survenue."}
+        </p>
+      ) : null}
+
+      <form action={createAccount} className="mt-8 space-y-4">
+        <div>
+          <label htmlFor="name" className="nayora-label">
+            Votre nom
+          </label>
+          <input
+            id="name"
+            name="name"
+            required
+            minLength={2}
+            defaultValue={searchParams.name ?? ""}
+            placeholder="Camille Roussel"
+            className="nayora-input mt-2"
+          />
+        </div>
+        <div>
+          <label htmlFor="organizationName" className="nayora-label">
+            Nom de l'atelier / de la marque
+          </label>
+          <input
+            id="organizationName"
+            name="organizationName"
+            required
+            minLength={2}
+            defaultValue={searchParams.org ?? ""}
+            placeholder="Maison Truffaut"
+            className="nayora-input mt-2"
+          />
+        </div>
+        <div>
+          <label htmlFor="email" className="nayora-label">
+            Adresse e-mail
+          </label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            defaultValue={searchParams.email ?? ""}
+            placeholder="vous@maison.fr"
+            className="nayora-input mt-2"
+          />
+        </div>
+        <div>
+          <label htmlFor="password" className="nayora-label">
+            Mot de passe
+          </label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={10}
+            placeholder="10 caractères, 1 chiffre minimum"
+            className="nayora-input mt-2"
+          />
+        </div>
+        <button type="submit" className="nayora-button w-full py-2.5">
+          Créer mon atelier
+        </button>
+      </form>
+
+      <p className="mt-6 text-caption text-ink-600">
+        Déjà client ?{" "}
+        <Link
+          href="/connexion"
+          className="font-medium text-ink-950 underline decoration-brass-500 decoration-2 underline-offset-4"
+        >
+          Se connecter
+        </Link>
+      </p>
+    </div>
+  );
+}

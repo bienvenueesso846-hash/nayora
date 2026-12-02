@@ -1,0 +1,1078 @@
+// =============================================================================
+// NAYORA — Schéma de données v1.0 (PostgreSQL 16 / Prisma 6)
+// -----------------------------------------------------------------------------
+// Corrections issues de l'audit v0 : voir docs/SCHEMA-FIXES.md (20 points).
+//
+// Principes :
+//  1. Multi-tenant "shared schema" : organizationId sur chaque agrégat.
+//     Double barrière : Prisma Client Extension ($extends) + RLS PostgreSQL.
+//  2. Le canvas (canvasJson) est la source de vérité visuelle, versionnée par
+//     canvasSchemaVersion. PageElement ne normalise QUE l'interactif.
+//  3. Une publication et un export épinglent une ProjectVersion immuable :
+//     un lien déjà diffusé ne change jamais sous les yeux du lecteur.
+//  4. Toute génération IA / export est asynchrone, idempotente, coût tracé.
+//  5. Soft delete : User, Organization, Project, Asset uniquement.
+//     Les clés uniques (email, slug) sont libérées explicitement au soft delete
+//     (voir use-case), sinon elles bloquent toute recréation.
+// =============================================================================
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions", "relationJoins"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_DATABASE_URL")
+  extensions = [citext, pg_trgm]
+}
+
+// =============================================================================
+// ENUMS
+// =============================================================================
+
+enum PlanTier {
+  FREE
+  STARTER
+  PRO
+  STUDIO
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  INCOMPLETE
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  EDITOR
+  REVIEWER
+  CLIENT
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+enum ProjectType {
+  FLYER
+  BROCHURE
+  MAGAZINE
+  REPORT
+  CATALOG
+  MENU
+  PRESENTATION
+}
+
+enum ProjectStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PageOrientation {
+  PORTRAIT
+  LANDSCAPE
+  SQUARE
+}
+
+/// Rôle d'une page dans le pliage du cahier.
+/// Indispensable au mode "livre" : la couverture et la 4e de couverture
+/// s'affichent seules, l'intérieur en double page.
+enum PageRole {
+  COVER
+  INSIDE_COVER
+  CONTENT
+  SPREAD
+  BACK_COVER
+}
+
+enum AssetKind {
+  IMAGE
+  LOGO
+  VIDEO
+  AUDIO
+  DOCUMENT
+  FONT
+}
+
+enum AssetStatus {
+  UPLOADING
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum RenditionFormat {
+  ORIGINAL
+  WEBP
+  AVIF
+  JPEG_PREVIEW
+  PDF_PAGE
+}
+
+enum AnalysisStatus {
+  QUEUED
+  EXTRACTING
+  STRUCTURING
+  LAYOUT_READY
+  FAILED
+}
+
+enum AIProvider {
+  GROQ
+  OPENAI
+  QWEN
+  ANTHROPIC
+  MISTRAL
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+enum AiJobType {
+  DOCUMENT_ANALYSIS
+  LAYOUT_GENERATION
+  OVER_DELIVERY
+  COPY_REWRITE
+  LOGO_CUTOUT
+  IMAGE_UPSCALE
+}
+
+enum ExportFormat {
+  PDF_PRINT
+  PDF_WEB
+  PNG_ZIP
+}
+
+enum ExportStatus {
+  QUEUED
+  RENDERING
+  UPLOADING
+  READY
+  FAILED
+  CANCELLED
+  EXPIRED
+}
+
+enum PublicationVisibility {
+  PRIVATE
+  PASSWORD
+  PUBLIC_EMBED
+}
+
+enum PublicationStatus {
+  DRAFT
+  LIVE
+  UNPUBLISHED
+}
+
+enum QrTargetType {
+  PUBLICATION
+  PAGE
+  EXTERNAL_URL
+  WHATSAPP
+}
+
+enum AnalyticsEventType {
+  VIEW
+  PAGE_VIEW
+  PAGE_COMPLETE
+  CTA_CLICK
+  DOWNLOAD
+  SHARE
+  QR_SCAN
+}
+
+enum ElementKind {
+  LINK
+  BUTTON_WHATSAPP
+  VIDEO
+  AUDIO
+  QR
+  EMBED
+}
+
+/// Rôle plateforme, distinct du rôle dans une organisation.
+/// « Admin NAYORA » ne doit pas être un MembershipRole : ce serait donner les
+/// droits d'un tenant à quelqu'un qui doit voir tous les tenants.
+enum PlatformRole {
+  USER
+  ADMIN
+  SUPERADMIN
+}
+
+enum CommentStatus {
+  OPEN
+  RESOLVED
+  WONTFIX
+}
+
+// =============================================================================
+// IDENTITÉ & AUTH (Auth.js v5 / NextAuth — Prisma Adapter)
+// =============================================================================
+
+model User {
+  id                    String       @id @default(cuid())
+  /// citext : "Jean@Client.fr" et "jean@client.fr" sont le même compte.
+  /// Sans cela, deux inscriptions créent deux tenants pour la même personne.
+  email                 String       @unique @db.Citext
+  emailVerified         DateTime?
+  name                  String?
+  image                 String?
+  passwordHash          String?
+  locale                String       @default("fr")
+  timezone              String       @default("Europe/Paris")
+  platformRole          PlatformRole @default(USER)
+  lastSeenAt            DateTime?
+  onboardingCompletedAt DateTime?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  deletedAt             DateTime?
+
+  accounts         Account[]
+  sessions         Session[]
+  authenticators   Authenticator[]
+  memberships      Membership[]
+  ownedOrgs        Organization[]     @relation("OrgOwner")
+  projects         Project[]          @relation("ProjectCreatedBy")
+  approvedProjects Project[]          @relation("ProjectApprovedBy")
+  versions         ProjectVersion[]   @relation("VersionCreatedBy")
+  assets           Asset[]            @relation("AssetUploadedBy")
+  analyses         DocumentAnalysis[] @relation("AnalysisRequestedBy")
+  exports          ExportJob[]        @relation("ExportRequestedBy")
+  aiJobs           AiJob[]            @relation("JobRequestedBy")
+  qrCodes          QrCode[]           @relation("QrCreatedBy")
+  invitations      Invitation[]       @relation("InvitationInviter")
+  auditLogs        AuditLog[]         @relation("AuditActor")
+  comments         Comment[]          @relation("CommentAuthor")
+  resolvedComments Comment[]          @relation("CommentResolver")
+  apiKeys          ApiKey[]           @relation("ApiKeyCreator")
+  notifications    Notification[]
+
+  @@index([deletedAt])
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expires])
+  @@map("sessions")
+}
+
+/// Requis par Auth.js v5 pour les passkeys (WebAuthn). Sans ce modèle,
+/// l'ajout de la biométrie impose une migration en production.
+model Authenticator {
+  credentialID         String  @unique
+  userId               String
+  providerAccountId    String
+  credentialPublicKey  String  @db.Text
+  counter              Int
+  credentialDeviceType String
+  credentialBackedUp   Boolean
+  transports           String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, credentialID])
+  @@map("authenticators")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// =============================================================================
+// TENANCY
+// =============================================================================
+
+model Organization {
+  id               String    @id @default(cuid())
+  name             String
+  slug             String    @unique
+  customDomain     String?   @unique
+  domainVerified   Boolean   @default(false)
+  logoKey          String?
+  /// Cache dénormalisé du plan réel (Subscription.plan) pour le gating
+  /// à faible latence. Toute écriture passe par le module billing.
+  plan             PlanTier  @default(FREE)
+  ownerId          String
+  billingEmail     String?
+  vatNumber        String?
+  country          String    @default("FR")
+  currency         String    @default("EUR")
+  timezone         String    @default("Europe/Paris")
+  address          Json?
+  trialEndsAt      DateTime?
+  storageUsedBytes BigInt    @default(0)
+  settings         Json?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+
+  owner        User               @relation("OrgOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  memberships  Membership[]
+  invitations  Invitation[]
+  projects     Project[]
+  assets       Asset[]
+  brandKits    BrandKit[]
+  analyses     DocumentAnalysis[]
+  qrCodes      QrCode[]
+  aiJobs       AiJob[]
+  exports      ExportJob[]
+  auditLogs    AuditLog[]
+  comments     Comment[]
+  apiKeys      ApiKey[]
+  usage        UsageRecord[]
+  subscription Subscription?
+
+  @@index([ownerId])
+  @@index([deletedAt])
+  @@map("organizations")
+}
+
+model Membership {
+  id             String         @id @default(cuid())
+  organizationId String
+  userId         String
+  role           MembershipRole @default(EDITOR)
+  isBilling      Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@index([organizationId, role])
+  @@map("memberships")
+}
+
+model Invitation {
+  id             String           @id @default(cuid())
+  organizationId String
+  email          String           @db.Citext
+  role           MembershipRole
+  token          String           @unique
+  status         InvitationStatus @default(PENDING)
+  invitedById    String
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  createdAt      DateTime         @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedBy    User         @relation("InvitationInviter", fields: [invitedById], references: [id], onDelete: Restrict)
+
+  /// Pas de @@unique([organizationId, email]) : une invitation révoquée ou
+  /// expirée doit pouvoir être réémise. L'unicité "une seule PENDING" est
+  /// garantie par un index partiel PostgreSQL (prisma/constraints.sql).
+  @@index([organizationId, email, status])
+  @@index([email, status])
+  @@map("invitations")
+}
+
+model Subscription {
+  id                   String             @id @default(cuid())
+  organizationId       String             @unique
+  plan                 PlanTier           @default(FREE)
+  status               SubscriptionStatus @default(TRIALING)
+  stripeCustomerId     String?            @unique
+  stripeSubscriptionId String?            @unique
+  stripePriceId        String?
+  interval             String? // "month" | "year"
+  currency             String             @default("EUR")
+  seats                Int                @default(1)
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([status, currentPeriodEnd])
+  @@map("subscriptions")
+}
+
+/// Compteur de quota agrégé par mois.
+/// quantity en BigInt : un compteur "storage.bytes" dépasse 2,1 Go, donc Int
+/// déborde et devient négatif. Bug silencieux impossible à diagnostiquer.
+model UsageRecord {
+  id             String   @id @default(cuid())
+  organizationId String
+  metric         String
+  period         String // "2026-12"
+  quantity       BigInt   @default(0)
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, metric, period])
+  @@map("usage_records")
+}
+
+model ApiKey {
+  id             String    @id @default(cuid())
+  organizationId String
+  createdById    String?
+  name           String
+  /// Préfixe public (ex: "nay_live_9f3a") indexé pour retrouver la clé sans
+  /// comparaison en clair. Le secret complet n'est jamais stocké.
+  prefix         String    @unique
+  hash           String
+  scopes         String[]  @default([])
+  lastUsedAt     DateTime?
+  lastUsedIp     String?
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User?        @relation("ApiKeyCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@map("api_keys")
+}
+
+// =============================================================================
+// BRAND KIT
+// =============================================================================
+
+model BrandKit {
+  id              String   @id @default(cuid())
+  organizationId  String
+  name            String
+  isDefault       Boolean  @default(false)
+  /// [{ name, hex, cmyk:[c,m,y,k], role:"primary"|"accent"|"neutral" }]
+  colors          Json     @default("[]")
+  /// [{ family, weights:[400,700], role:"display"|"body", fallback }]
+  fonts           Json     @default("[]")
+  logoKey         String?
+  logoDarkKey     String?
+  logoAssetId     String?
+  logoDarkAssetId String?
+  guidelinesKey   String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  logo         Asset?       @relation("BrandLogo", fields: [logoAssetId], references: [id], onDelete: SetNull)
+  logoDark     Asset?       @relation("BrandLogoDark", fields: [logoDarkAssetId], references: [id], onDelete: SetNull)
+  projects     Project[]
+
+  @@index([organizationId, isDefault])
+  @@map("brand_kits")
+}
+
+// =============================================================================
+// PROJETS & PAGES
+// =============================================================================
+
+model Project {
+  id             String        @id @default(cuid())
+  organizationId String
+  brandKitId     String?
+  createdById    String
+  approvedById   String?
+  title          String
+  slug           String
+  description    String?
+  type           ProjectType   @default(FLYER)
+  status         ProjectStatus @default(DRAFT)
+  language       String        @default("fr")
+  /// Clé d'objet stockage (pas une URL : le domaine CDN peut changer).
+  thumbnailKey   String?
+  /// Dénormalisé pour les listes : maintenu par ProjectRepository en
+  /// transaction avec l'ajout/suppression de page. Jamais mis à jour à la main.
+  pageCount      Int           @default(1)
+  isTemplate     Boolean       @default(false)
+  templateTags   String[]      @default([])
+  /// { unit:"mm", bleedMm:3, safeMm:5, dpi:300, colorMode:"CMYK", preset:"A4" }
+  settings       Json          @default("{}")
+  approvedAt     DateTime?
+  publishedAt    DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  deletedAt      DateTime?
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  brandKit     BrandKit?          @relation(fields: [brandKitId], references: [id], onDelete: SetNull)
+  createdBy    User               @relation("ProjectCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  approvedBy   User?              @relation("ProjectApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  pages        Page[]
+  versions     ProjectVersion[]
+  assets       Asset[]
+  analyses     DocumentAnalysis[]
+  publication  Publication?
+  exports      ExportJob[]
+  aiJobs       AiJob[]
+  comments     Comment[]
+  qrCodes      QrCode[]           @relation("QrProject")
+
+  @@unique([organizationId, slug])
+  @@index([organizationId, status, updatedAt])
+  @@index([organizationId, type, updatedAt])
+  @@index([organizationId, isTemplate])
+  @@map("projects")
+}
+
+model Page {
+  id                  String          @id @default(cuid())
+  projectId           String
+  /// Ordre d'affichage. Volontairement NON unique en Prisma : les permutations
+  /// se font en une transaction de réindexation. L'unicité réelle est assurée
+  /// par une contrainte DEFERRABLE INITIALLY DEFERRED (prisma/constraints.sql),
+  /// qui évite à la fois les doublons et les deadlocks d'index unique.
+  position            Int
+  name                String?
+  widthPx             Int             @default(2480) // 210 mm @ 300 DPI
+  heightPx            Int             @default(3508) // 297 mm @ 300 DPI
+  dpi                 Int             @default(300)
+  orientation         PageOrientation @default(PORTRAIT)
+  role                PageRole        @default(CONTENT)
+  bleedMm             Float           @default(3)
+  safeMm              Float           @default(5)
+  backgroundColor     String          @default("#FFFFFF")
+  /// Scene graph Fabric.js 5.3 sérialisé : objets, styles, calques, groupes.
+  canvasJson          Json            @default("{\"version\":\"5.3.0\",\"objects\":[]}")
+  /// Version du schéma de scène, distincte de la version applicative :
+  /// permet de migrer les canvas au fil des montées de version de Fabric
+  /// sans casser les projets existants.
+  canvasSchemaVersion String          @default("5.3.0")
+  /// Notes de production / consignes imprimeur, hors rendu.
+  notes               String?
+  locked              Boolean         @default(false)
+  thumbnailKey        String?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  project       Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  elements      PageElement[] @relation("PageElements")
+  incomingLinks PageElement[] @relation("ElementTargetPage")
+  qrCodes       QrCode[]      @relation("QrPage")
+  comments      Comment[]
+
+  @@index([projectId, position])
+  @@index([projectId, role])
+  @@map("pages")
+}
+
+/// Éléments interactifs superposés au canvas (non destructif : le visuel reste
+/// dans canvasJson, l'interaction est décrite ici pour être mesurable).
+model PageElement {
+  id           String      @id @default(cuid())
+  pageId       String
+  kind         ElementKind
+  label        String?
+  alt          String?
+  /// { url, phone, videoAssetId, autoplay, loop, muted, poster, utm }
+  config       Json        @default("{}")
+  /// Coordonnées normalisées 0..1 → indépendantes du DPI et du mode d'affichage.
+  x            Float
+  y            Float
+  width        Float
+  height       Float
+  rotation     Float       @default(0)
+  opacity      Float       @default(1)
+  zIndex       Int         @default(0)
+  visible      Boolean     @default(true)
+  targetPageId String?
+  qrCodeId     String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  page       Page      @relation("PageElements", fields: [pageId], references: [id], onDelete: Cascade)
+  targetPage Page?     @relation("ElementTargetPage", fields: [targetPageId], references: [id], onDelete: SetNull)
+  qrCode     QrCode?   @relation(fields: [qrCodeId], references: [id], onDelete: SetNull)
+  comments   Comment[]
+
+  @@index([pageId, zIndex])
+  @@index([targetPageId])
+  @@index([kind])
+  @@map("page_elements")
+}
+
+/// Snapshot immuable : historique durable, restauration, base des publications.
+model ProjectVersion {
+  id            String   @id @default(cuid())
+  projectId     String
+  createdById   String
+  sequence      Int
+  label         String?
+  isAutosave    Boolean  @default(false)
+  /// { pages:[{id,position,canvasJson,elements[]}], settings, pageOrder }
+  snapshot      Json
+  changeSummary String?
+  pageCount     Int      @default(0)
+  byteSize      Int?
+  createdAt     DateTime @default(now())
+
+  project             Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy           User               @relation("VersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  publications        Publication[]      @relation("PublicationVersion")
+  exports             ExportJob[]        @relation("ExportVersion")
+  generatedByAnalyses DocumentAnalysis[] @relation("AnalysisGeneratedVersion")
+
+  @@unique([projectId, sequence])
+  @@index([projectId, createdAt])
+  @@map("project_versions")
+}
+
+// =============================================================================
+// ASSETS (S3 / R2 — jamais servis directement, toujours via CDN signé)
+// =============================================================================
+
+model Asset {
+  id               String      @id @default(cuid())
+  organizationId   String
+  projectId        String?
+  uploadedById     String?
+  kind             AssetKind
+  status           AssetStatus @default(UPLOADING)
+  bucket           String
+  storageKey       String      @unique
+  originalFilename String
+  mimeType         String
+  byteSize         BigInt
+  width            Int?
+  height           Int?
+  durationMs       Int?
+  /// sha256 : déduplication par organisation. Sans cette contrainte, le même
+  /// logo uploadé 40 fois consomme 40× le stockage et le quota du client.
+  checksum         String?
+  blurhash         String?
+  alt              String?
+  /// { x: 0.5, y: 0.4 } — point focal pour le recadrage intelligent.
+  focalPoint       Json?
+  /// Couleurs dominantes extraites par Sharp, pour l'auto-palette.
+  palette          Json?
+  tags             String[]    @default([])
+  metadata         Json?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  deletedAt        DateTime?
+
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project        Project?           @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  uploadedBy     User?              @relation("AssetUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+  renditions     AssetRendition[]
+  brandLogos     BrandKit[]         @relation("BrandLogo")
+  brandLogosDark BrandKit[]         @relation("BrandLogoDark")
+  analyses       DocumentAnalysis[] @relation("AnalysisSourceAsset")
+
+  @@unique([organizationId, checksum])
+  @@index([organizationId, kind, createdAt])
+  @@index([projectId])
+  @@index([organizationId, createdAt])
+  @@map("assets")
+}
+
+model AssetRendition {
+  id         String          @id @default(cuid())
+  assetId    String
+  format     RenditionFormat
+  width      Int
+  height     Int
+  storageKey String
+  /// BigInt : une rendition vidéo 4K ou un PDF page peut dépasser 2,1 Go.
+  byteSize   BigInt
+  quality    Int?
+  createdAt  DateTime        @default(now())
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@unique([assetId, format, width])
+  @@map("asset_renditions")
+}
+
+// =============================================================================
+// MODULE IA — Document → Cahier feuilletable
+// =============================================================================
+
+model DocumentAnalysis {
+  id                 String         @id @default(cuid())
+  organizationId     String
+  projectId          String?
+  sourceAssetId      String
+  requestedById      String
+  generatedVersionId String?
+  provider           AIProvider
+  model              String
+  promptVersion      String         @default("v1")
+  status             AnalysisStatus @default(QUEUED)
+  language           String         @default("fr")
+  targetPages        Int            @default(6)
+  /// { title, subtitle, keyFindings[], tone, audience }
+  executiveSummary   Json?
+  extractedText      String?        @db.Text
+  /// { sections[], kpis[], tables[], quotes[] } — sortie validée par Zod
+  structure          Json?
+  /// [{ type:"line"|"bar"|"pie"|"radar", title, dataset }] — prêt pour Recharts
+  charts             Json?
+  /// Empreinte du fichier source + prompt : permet de renvoyer le résultat
+  /// en cache au lieu de repayer une analyse identique.
+  inputHash          String?
+  providerRequestId  String?
+  confidence         Float?
+  tokenInput         Int?
+  tokenOutput        Int?
+  costUsd            Decimal?       @db.Decimal(10, 6)
+  durationMs         Int?
+  error              String?
+  errorCode          String?
+  startedAt          DateTime?
+  completedAt        DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  organization     Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project          Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  sourceAsset      Asset           @relation("AnalysisSourceAsset", fields: [sourceAssetId], references: [id], onDelete: Restrict)
+  requestedBy      User            @relation("AnalysisRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  generatedVersion ProjectVersion? @relation("AnalysisGeneratedVersion", fields: [generatedVersionId], references: [id], onDelete: SetNull)
+  jobs             AiJob[]         @relation("AiJobAnalysis")
+
+  @@index([organizationId, status])
+  @@index([projectId])
+  @@index([sourceAssetId, inputHash])
+  @@map("document_analyses")
+}
+
+/// File d'attente applicative : miroir observable de BullMQ.
+/// BullMQ reste la source de vérité d'exécution ; cette table porte le statut
+/// métier, la progression SSE et la traçabilité. Idempotence garantie par
+/// idempotencyKey (un rejeu réseau ne double jamais un rendu facturé).
+model AiJob {
+  id             String      @id @default(cuid())
+  organizationId String
+  projectId      String?
+  requestedById  String?
+  analysisId     String?
+  type           AiJobType
+  status         JobStatus   @default(QUEUED)
+  provider       AIProvider?
+  priority       Int         @default(0)
+  progress       Int         @default(0)
+  attempts       Int         @default(0)
+  maxAttempts    Int         @default(3)
+  idempotencyKey String?     @unique
+  bullJobId      String?     @unique
+  lockedAt       DateTime?
+  heartbeatAt    DateTime?
+  input          Json        @default("{}")
+  output         Json?
+  tokenInput     Int?
+  tokenOutput    Int?
+  costUsd        Decimal?    @db.Decimal(10, 6)
+  error          String?
+  errorCode      String?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project?          @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  requestedBy  User?             @relation("JobRequestedBy", fields: [requestedById], references: [id], onDelete: SetNull)
+  analysis     DocumentAnalysis? @relation("AiJobAnalysis", fields: [analysisId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status, createdAt])
+  @@index([projectId])
+  @@index([status, priority, createdAt])
+  @@index([status, heartbeatAt])
+  @@map("ai_jobs")
+}
+
+// =============================================================================
+// PUBLICATION & FLIPBOOK
+// =============================================================================
+
+model Publication {
+  id               String                @id @default(cuid())
+  projectId        String                @unique
+  /// Version épinglée : le lien public ne reflète jamais les modifications
+  /// en cours d'édition. Republish = nouvelle version + nouveau pointeur.
+  versionId        String
+  publicId         String                @unique
+  visibility       PublicationVisibility @default(PRIVATE)
+  status           PublicationStatus     @default(DRAFT)
+  passwordHash     String?
+  customDomain     String?               @unique
+  seoTitle         String?
+  seoDescription   String?               @db.Text
+  ogImageAssetId   String?
+  allowDownload    Boolean               @default(false)
+  showBranding     Boolean               @default(true)
+  /// { theme, showThumbnails, startMode:"book"|"single"|"mobile", sound }
+  readerSettings   Json                  @default("{}")
+  expiresAt        DateTime?
+  firstPublishedAt DateTime?
+  viewCount        Int                   @default(0)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  project  Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version  ProjectVersion     @relation("PublicationVersion", fields: [versionId], references: [id], onDelete: Restrict)
+  sessions AnalyticsSession[]
+  qrCodes  QrCode[]           @relation("QrPublication")
+
+  @@index([status, visibility])
+  @@index([versionId])
+  @@map("publications")
+}
+
+model QrCode {
+  id             String       @id @default(cuid())
+  organizationId String
+  createdById    String?
+  projectId      String?
+  publicationId  String?
+  pageId         String?
+  targetType     QrTargetType
+  label          String?
+  shortCode      String       @unique
+  externalUrl    String?
+  whatsappNumber String?
+  message        String?
+  /// { fg, bg, logoAssetId, cornerRadius, ecl:"H", margin }
+  style          Json         @default("{}")
+  scans          Int          @default(0)
+  active         Boolean      @default(true)
+  expiresAt      DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User?         @relation("QrCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  project      Project?      @relation("QrProject", fields: [projectId], references: [id], onDelete: Cascade)
+  publication  Publication?  @relation("QrPublication", fields: [publicationId], references: [id], onDelete: Cascade)
+  page         Page?         @relation("QrPage", fields: [pageId], references: [id], onDelete: SetNull)
+  elements     PageElement[]
+
+  @@index([organizationId])
+  @@index([projectId])
+  @@index([publicationId])
+  @@map("qr_codes")
+}
+
+// =============================================================================
+// ANALYTICS DE LECTURE
+// =============================================================================
+
+model AnalyticsSession {
+  id            String   @id @default(cuid())
+  publicationId String
+  /// Hash anonymisé (IP + UA + sel quotidien) — aucune donnée personnelle brute.
+  visitorHash   String
+  country       String?
+  device        String? // mobile | tablet | desktop
+  browser       String?
+  os            String?
+  language      String?
+  userAgent     String?
+  referrer      String?
+  isBot         Boolean  @default(false)
+  entryPageId   String?
+  exitPageId    String?
+  startedAt     DateTime @default(now())
+  lastSeenAt    DateTime @default(now())
+  pagesViewed   Int      @default(0)
+  durationMs    Int      @default(0)
+  completed     Boolean  @default(false)
+
+  publication Publication      @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  events      AnalyticsEvent[]
+
+  @@index([publicationId, startedAt])
+  @@index([publicationId, visitorHash])
+  @@index([visitorHash])
+  @@map("analytics_sessions")
+}
+
+/// Volumétrie élevée : pas de clé étrangère sur pageId/elementId.
+/// Un FK imposerait un lookup par événement et casserait l'ingestion quand une
+/// page est supprimée. L'intégrité est portée par la dénormalisation au moment
+/// de l'écriture (le lecteur ne connaît que des pages de la version publiée).
+model AnalyticsEvent {
+  id         String             @id @default(cuid())
+  sessionId  String
+  type       AnalyticsEventType
+  pageId     String?
+  elementId  String?
+  metadata   Json?
+  occurredAt DateTime           @default(now())
+
+  session AnalyticsSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, occurredAt])
+  @@index([type, occurredAt])
+  @@index([pageId, occurredAt])
+  @@index([occurredAt]) // purge / partitionnement par rétention
+  @@map("analytics_events")
+}
+
+// =============================================================================
+// RÉVISION (le rôle REVIEWER n'a de sens qu'avec des annotations)
+// =============================================================================
+
+model Comment {
+  id             String        @id @default(cuid())
+  organizationId String
+  projectId      String
+  pageId         String?
+  elementId      String?
+  authorId       String
+  parentId       String?
+  body           String        @db.Text
+  status         CommentStatus @default(OPEN)
+  /// { x, y, w, h } normalisés : l'épingle reste sur la bonne zone même si
+  /// la page est rééditée entre deux sessions.
+  anchor         Json?
+  resolvedAt     DateTime?
+  resolvedById   String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  page         Page?        @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  element      PageElement? @relation(fields: [elementId], references: [id], onDelete: Cascade)
+  author       User         @relation("CommentAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  resolver     User?        @relation("CommentResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  parent       Comment?     @relation("CommentThread", fields: [parentId], references: [id], onDelete: Cascade)
+  replies      Comment[]    @relation("CommentThread")
+
+  @@index([projectId, status, createdAt])
+  @@index([pageId])
+  @@index([parentId])
+  @@map("comments")
+}
+
+// =============================================================================
+// EXPORT & AUDIT
+// =============================================================================
+
+model ExportJob {
+  id             String       @id @default(cuid())
+  organizationId String
+  projectId      String
+  versionId      String
+  requestedById  String
+  format         ExportFormat
+  status         ExportStatus @default(QUEUED)
+  /// { dpi:300, colorMode:"CMYK", bleed:true, marks:true, compression:"high",
+  ///   pageRange:[1,8], iccProfile:"ISOcoated_v2_eci.icc" }
+  preset         Json         @default("{}")
+  storageKey     String?
+  byteSize       BigInt?
+  pageCount      Int?
+  error          String?
+  errorCode      String?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  expiresAt      DateTime?
+  createdAt      DateTime     @default(now())
+
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version      ProjectVersion @relation("ExportVersion", fields: [versionId], references: [id], onDelete: Restrict)
+  requestedBy  User           @relation("ExportRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+
+  @@index([projectId, createdAt])
+  @@index([organizationId, status])
+  @@index([status, createdAt])
+  @@map("export_jobs")
+}
+
+model AuditLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  actorId        String?
+  action         String // "project.publish", "member.role.update", ...
+  entityType     String
+  entityId       String
+  diff           Json?
+  /// Corrélation avec les logs applicatifs (OpenTelemetry trace id).
+  requestId      String?
+  ip             String?
+  userAgent      String?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor        User?        @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([entityType, entityId, createdAt])
+  @@map("audit_logs")
+}
+
+// =============================================================================
+// NOTIFICATIONS
+// =============================================================================
+
+/// Fil de notifications in-app. Pas d'e-mail ici : l'envoi est un effet de
+/// bord du worker, pas une transaction métier. Séparer les deux évite qu'un
+/// SMTP en panne fasse échouer une publication.
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  body      String?   @db.Text
+  metadata  Json      @default("{}")
+  read      Boolean   @default(false)
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read, createdAt])
+  @@map("notifications")
+}

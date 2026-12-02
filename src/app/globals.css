@@ -1,0 +1,103 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
+    --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-paper-50 text-ink-900 font-sans antialiased;
+  }
+
+  ::selection {
+    @apply bg-brass-300/60 text-ink-950;
+  }
+
+  /* Focus visible uniquement au clavier : un outil de création ne doit pas
+     afficher un halo bleu à chaque clic dans le canvas. */
+  :focus-visible {
+    @apply outline-none ring-2 ring-brass-500/70 ring-offset-2 ring-offset-paper-50;
+  }
+
+  input,
+  textarea,
+  select {
+    @apply bg-transparent;
+  }
+}
+
+@layer components {
+  .nayora-rule {
+    @apply h-px w-full bg-ink-900/10;
+  }
+
+  .nayora-label {
+    @apply font-mono text-micro uppercase tracking-[0.14em] text-ink-500;
+  }
+
+  .nayora-card {
+    @apply rounded-lg border border-ink-900/10 bg-white shadow-[0_1px_0_rgba(255,255,255,0.6)_inset];
+  }
+
+  .nayora-input {
+    @apply w-full rounded border border-ink-900/15 bg-white px-3 py-2 text-body text-ink-900
+      placeholder:text-ink-500/60 focus:border-brass-500 focus:ring-1 focus:ring-brass-500/40;
+  }
+
+  .nayora-button {
+    @apply inline-flex items-center justify-center gap-2 rounded bg-ink-900 px-4 py-2 text-body
+      font-medium text-paper-50 transition-colors hover:bg-ink-800 disabled:opacity-50;
+  }
+
+  .nayora-button-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded border border-ink-900/15 px-4 py-2
+      text-body font-medium text-ink-900 transition-colors hover:border-ink-900/30 hover:bg-ink-900/[0.03];
+  }
+
+  .nayora-button-brass {
+    @apply inline-flex items-center justify-center gap-2 rounded bg-brass-500 px-4 py-2 text-body
+      font-semibold text-ink-950 transition-colors hover:bg-brass-400;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  .text-pretty {
+    text-wrap: pretty;
+  }
+}
+
+/* Le lecteur public ne doit jamais hériter des styles du studio. */
+.reader-shell {
+  overscroll-behavior: none;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(12, 14, 19, 0.18);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(12, 14, 19, 0.3);
+  background-clip: content-box;
+}

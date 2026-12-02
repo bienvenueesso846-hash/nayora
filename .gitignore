@@ -1,0 +1,21 @@
+node_modules/
+.next/
+out/
+build/
+dist/
+coverage/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
+
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Artefacts de rendu et de debug
+/tmp/
+*.log
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,112 @@
+/**
+ * Stockage objet — port unique, deux adaptateurs.
+ *
+ * Le domaine ne manipule que des **clés** (`orgs/x/projects/y/assets/z.webp`),
+ * jamais des URL. Une URL signée expire ; une clé reste valable même si on
+ * change de CDN, de bucket ou de fournisseur.
+ *
+ * En production (Vercel), le système de fichiers est en lecture seule : le
+ * driver `local` n'existe que pour le développement. Le driver `s3` couvre
+ * Cloudflare R2, AWS S3 et Supabase Storage (protocole S3-compatible).
+ */
+
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+
+export interface PutObjectInput {
+  readonly key: string;
+  readonly body: Buffer;
+  readonly contentType: string;
+  readonly cacheControl?: string;
+}
+
+export interface StorageProvider {
+  put(input: PutObjectInput): Promise<void>;
+  publicUrl(key: string): string;
+}
+
+class LocalStorage implements StorageProvider {
+  async put({ key, body }: PutObjectInput): Promise<void> {
+    const target = path.join(process.cwd(), "public", "uploads", key);
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, body);
+  }
+
+  publicUrl(key: string): string {
+    return `/uploads/${key}`;
+  }
+}
+
+class S3Storage implements StorageProvider {
+  private readonly client: S3Client;
+  private readonly bucket: string;
+
+  constructor() {
+    const endpoint = process.env.STORAGE_ENDPOINT;
+    this.bucket = process.env.STORAGE_BUCKET ?? "nayora";
+    this.client = new S3Client({
+      region: process.env.STORAGE_REGION ?? "auto",
+      endpoint: endpoint || undefined,
+      // R2 et Supabase Storage exigent le path-style ; AWS S3 le tolère.
+      forcePathStyle: Boolean(endpoint),
+      credentials: {
+        accessKeyId: process.env.STORAGE_ACCESS_KEY_ID ?? "",
+        secretAccessKey: process.env.STORAGE_SECRET_ACCESS_KEY ?? "",
+      },
+    });
+  }
+
+  async put({ key, body, contentType, cacheControl }: PutObjectInput): Promise<void> {
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+        CacheControl: cacheControl ?? "public, max-age=31536000, immutable",
+      }),
+    );
+  }
+
+  publicUrl(key: string): string {
+    const base = process.env.CDN_BASE_URL?.replace(/\/$/, "");
+    if (base) return `${base}/${key}`;
+    return `https://${this.bucket}.s3.amazonaws.com/${key}`;
+  }
+}
+
+let cached: StorageProvider | null = null;
+
+export function storage(): StorageProvider {
+  if (cached) return cached;
+  const driver = process.env.STORAGE_DRIVER ?? (process.env.STORAGE_BUCKET ? "s3" : "local");
+  cached = driver === "s3" ? new S3Storage() : new LocalStorage();
+  return cached;
+}
+
+/** Clé déterministe : l'organisation est le premier segment (facilite la purge RGPD). */
+export function assetKey(params: {
+  organizationId: string;
+  projectId?: string | null;
+  filename: string;
+}): string {
+  const safe = params.filename
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9._-]/g, "-")
+    .slice(-80);
+  const stamp = Date.now().toString(36);
+  const scope = params.projectId ? `projects/${params.projectId}` : "library";
+  return `orgs/${params.organizationId}/${scope}/${stamp}-${safe}`;
+}
+
+export const ALLOWED_IMAGE_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/avif",
+  "image/svg+xml",
+]);
+
+export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
