@@ -227,7 +227,7 @@ export function Flipbook({ publicId, pages, title, brand, allowDownload }: Flipb
                 draggable={false}
               />
               {page.elements.map((element) => (
-                <InteractiveOverlay key={element.id} element={element} />
+                <InteractiveOverlay key={element.id} element={element} publicId={publicId} />
               ))}
             </div>
           ))}
@@ -257,7 +257,13 @@ export function Flipbook({ publicId, pages, title, brand, allowDownload }: Flipb
   );
 }
 
-function InteractiveOverlay({ element }: { element: FlipElement }) {
+function InteractiveOverlay({
+  element,
+  publicId,
+}: {
+  element: FlipElement;
+  publicId: string;
+}) {
   const style: React.CSSProperties = {
     left: `${element.x * 100}%`,
     top: `${element.y * 100}%`,
@@ -281,7 +287,22 @@ function InteractiveOverlay({ element }: { element: FlipElement }) {
     );
   }
 
-  if (element.kind === "LINK" || element.kind === "QR") {
+  // Le QR n'est pas une zone cliquable invisible : il affiche le code réel du
+  // cahier, généré par l'API. Un lecteur peut donc le scanner à l'écran, ce
+  // qu'un rectangle cliquable ne permettait pas.
+  if (element.kind === "QR") {
+    return (
+      <img
+        src={`/api/qr/${publicId}`}
+        alt={element.label ?? "QR code du cahier"}
+        style={style}
+        className="absolute rounded-sm bg-white p-1 shadow-sm"
+        draggable={false}
+      />
+    );
+  }
+
+  if (element.kind === "LINK") {
     const url = String(element.config.url ?? "");
     if (!url) return null;
     return (

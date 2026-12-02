@@ -10,11 +10,20 @@
 
 import { fabric } from "fabric";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CanvasStage } from "@/components/editor/CanvasStage";
 import { useAutosave } from "@/hooks/use-autosave";
 import { exportProjectPdf } from "@/lib/pdf/client-export";
 import { cn } from "@/lib/utils";
+import {
+  ELEMENT_PRESETS,
+  INSERTABLE_KINDS,
+  defaultConfig,
+  fromNormalizedBounds,
+  toNormalizedBounds,
+  validateElement,
+  type ElementKind,
+} from "@/modules/editor/domain/interactive-element";
 
 export interface EditorPage {
   id: string;
@@ -28,6 +37,23 @@ export interface EditorPage {
   safeMm: number;
   backgroundColor: string;
   scene: unknown;
+}
+
+/** Élément interactif persisté — coordonnées normalisées 0..1. */
+export interface EditorElement {
+  id: string;
+  pageId: string;
+  kind: ElementKind;
+  label: string | null;
+  config: Record<string, unknown>;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+  opacity: number;
+  zIndex: number;
+  visible: boolean;
 }
 
 interface SavePageBody {
@@ -45,25 +71,47 @@ interface SavePageBody {
 
 interface SavePayload {
   pages: SavePageBody[];
-  elements: [];
+  elements: EditorElement[];
 }
 
 export interface EditorShellProps {
   orgSlug: string;
   project: { id: string; title: string; revision: number };
   initialPages: EditorPage[];
+  initialElements?: EditorElement[];
   initialPublicId: string | null;
 }
 
 const HISTORY_LIMIT = 30;
 
-export function EditorShell({ orgSlug, project, initialPages, initialPublicId }: EditorShellProps) {
+/** Marque une projection Fabric comme représentante d'un élément persisté. */
+type ProjectedObject = fabric.Object & { elementId?: string };
+
+const KIND_BUTTON_LABEL: Record<ElementKind, string> = {
+  QR: "QR code",
+  BUTTON_WHATSAPP: "WhatsApp",
+  LINK: "Lien",
+  VIDEO: "Vidéo",
+  AUDIO: "Audio",
+  EMBED: "Intégrer",
+};
+
+export function EditorShell({
+  orgSlug,
+  project,
+  initialPages,
+  initialElements = [],
+  initialPublicId,
+}: EditorShellProps) {
   const [pages, setPages] = useState<EditorPage[]>(initialPages);
   const [activeId, setActiveId] = useState(initialPages[0]?.id ?? "");
   const [publicId, setPublicId] = useState<string | null>(initialPublicId);
   const [publishing, setPublishing] = useState(false);
   const [exporting, setExporting] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+  /** Force le rendu de l'inspecteur quand un record change hors state React. */
+  const [, setDraftTick] = useState(0);
 
   const canvasRef = useRef<fabric.Canvas | null>(null);
   const revisionRef = useRef(project.revision);
@@ -72,25 +120,45 @@ export function EditorShell({ orgSlug, project, initialPages, initialPublicId }:
     Object.fromEntries(initialPages.map((page) => [page.id, page.scene])),
   );
   const historyRef = useRef<{ stack: unknown[]; index: number }>({ stack: [], index: -1 });
+  /**
+   * Les éléments interactifs ne vivent pas dans le scene graph : ils ont leur
+   * propre ref, indexée par identifiant stable. Une page quittée puis rouverte
+   * retrouve ses CTA sans dépendre de la sérialisation Fabric.
+   */
+  const elementsRef = useRef<Record<string, EditorElement>>(
+    Object.fromEntries(initialElements.map((element) => [element.id, element])),
+  );
 
   const activePage = pages.find((page) => page.id === activeId) ?? pages[0];
+  const selectedElement = selectedElementId ? elementsRef.current[selectedElementId] : undefined;
+  const elementIssues = selectedElement
+    ? validateElement(selectedElement.kind, {
+        label: selectedElement.label ?? "",
+        config: selectedElement.config,
+      })
+    : [];
 
   const buildPayload = useCallback(
-    (list: EditorPage[]): SavePayload => ({
-      pages: list.map((page, index) => ({
-        id: page.id,
-        position: index,
-        name: page.name,
-        role: page.role,
-        widthPx: page.widthPx,
-        heightPx: page.heightPx,
-        dpi: page.dpi,
-        bleedMm: page.bleedMm,
-        safeMm: page.safeMm,
-        canvasJson: scenesRef.current[page.id] ?? page.scene,
-      })),
-      elements: [],
-    }),
+    (list: EditorPage[]): SavePayload => {
+      const pageIds = new Set(list.map((page) => page.id));
+      return {
+        pages: list.map((page, index) => ({
+          id: page.id,
+          position: index,
+          name: page.name,
+          role: page.role,
+          widthPx: page.widthPx,
+          heightPx: page.heightPx,
+          dpi: page.dpi,
+          bleedMm: page.bleedMm,
+          safeMm: page.safeMm,
+          canvasJson: scenesRef.current[page.id] ?? page.scene,
+        })),
+        // Une page supprimée emporte ses éléments : les renvoyer créerait une
+        // violation de clé étrangère côté base.
+        elements: Object.values(elementsRef.current).filter((element) => pageIds.has(element.pageId)),
+      };
+    },
     [],
   );
 
@@ -132,13 +200,135 @@ export function EditorShell({ orgSlug, project, initialPages, initialPublicId }:
     [autosave, buildPayload],
   );
 
+  // --- Éléments interactifs -------------------------------------------------
+
+  /**
+   * Dessine un élément persisté dans Fabric.
+   *
+   * `excludeFromExport` est essentiel : sans lui, la pastille entrerait dans le
+   * JSON de scène et le lecteur afficherait deux fois le même bouton — une fois
+   * rastérisé dans le PDF, une fois en overlay cliquable.
+   */
+  const buildProjection = useCallback((record: EditorElement) => {
+    const preset = ELEMENT_PRESETS[record.kind];
+    const page = pages.find((item) => item.id === record.pageId);
+    if (!page) return null;
+
+    const bounds = fromNormalizedBounds(record, page);
+    const label = record.label ?? preset.label;
+    const fontSize = Math.max(12, Math.min(34, bounds.height * 0.24));
+
+    const plate = new fabric.Rect({
+      left: 0,
+      top: 0,
+      width: bounds.width,
+      height: bounds.height,
+      rx: Math.min(18, bounds.height / 4),
+      ry: Math.min(18, bounds.height / 4),
+      fill: preset.fill,
+      stroke: "#C6A15B",
+      strokeWidth: 2,
+      strokeDashArray: [8, 6],
+    });
+
+    const glyph = new fabric.Text(preset.glyph, {
+      left: Math.min(14, bounds.height * 0.2),
+      top: bounds.height / 2,
+      originY: "center",
+      fontSize: Math.min(bounds.height * 0.42, 52),
+      fontFamily: "Georgia",
+      fill: preset.ink,
+    });
+
+    const caption = new fabric.Textbox(label, {
+      left: Math.min(14, bounds.height * 0.2) + Math.min(bounds.height * 0.42, 52) * 1.1,
+      top: bounds.height / 2,
+      originY: "center",
+      width: Math.max(40, bounds.width - Math.min(bounds.height * 0.42, 52) * 1.1 - 40),
+      fontSize,
+      lineHeight: 1.15,
+      fontFamily: "Inter",
+      fill: preset.ink,
+    });
+
+    const group = new fabric.Group([plate, glyph, caption], {
+      lockRotation: true,
+      excludeFromExport: true,
+      subTargetCheck: false,
+      transparentCorners: false,
+      cornerColor: "#C6A15B",
+      borderColor: "#C6A15B",
+      cornerSize: 10,
+      hoverCursor: "move",
+    });
+
+    // Après construction : passer left/top dans les options ferait recalculer
+    // la boîte du groupe et décalerait les enfants.
+    group.set({ left: bounds.left, top: bounds.top });
+    group.setCoords();
+
+    const projected = group as ProjectedObject & { id?: string };
+    projected.elementId = record.id;
+    projected.id = record.id;
+
+    return group;
+  }, [pages]);
+
+  /** Redessine toutes les projections de la page — jamais plus, jamais moins. */
+  const syncProjections = useCallback(
+    (canvas: fabric.Canvas, pageId: string) => {
+      const stale = canvas
+        .getObjects()
+        .filter((object) => typeof (object as ProjectedObject).elementId === "string");
+      if (stale.length > 0) canvas.remove(...stale);
+
+      const records = Object.values(elementsRef.current)
+        .filter((element) => element.pageId === pageId && element.visible)
+        .sort((a, b) => a.zIndex - b.zIndex);
+
+      for (const record of records) {
+        const projection = buildProjection(record);
+        if (projection) canvas.add(projection);
+      }
+      canvas.requestRenderAll();
+    },
+    [buildProjection],
+  );
+
+  /**
+   * Relit la géométrie après un déplacement. La projection est la seule à
+   * connaître la position réelle ; le record ne fait que la mémoriser.
+   */
+  const captureGeometry = useCallback((canvas: fabric.Canvas, page: EditorPage) => {
+    for (const object of canvas.getObjects()) {
+      const target = object as ProjectedObject;
+      if (typeof target.elementId !== "string") continue;
+      const record = elementsRef.current[target.elementId];
+      if (!record) continue;
+
+      const width = (target.width ?? 0) * (target.scaleX ?? 1);
+      const height = (target.height ?? 0) * (target.scaleY ?? 1);
+      const bounds = toNormalizedBounds(
+        { left: target.left ?? 0, top: target.top ?? 0, width, height },
+        page,
+      );
+      elementsRef.current[record.id] = {
+        ...record,
+        ...bounds,
+        opacity: target.opacity ?? 1,
+      };
+    }
+  }, []);
+
   /** Enregistre la scène courante, alimente l'historique, planifie la sauvegarde. */
   const commit = useCallback(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !activeId) return;
+    if (!canvas || !activePage) return;
+
+    captureGeometry(canvas, activePage);
 
     const scene = { ...(canvas.toJSON() as Record<string, unknown>), version: "5.3.0" };
-    scenesRef.current[activeId] = scene;
+    scenesRef.current[activePage.id] = scene;
 
     const history = historyRef.current;
     history.stack = history.stack.slice(0, history.index + 1);
@@ -147,7 +337,7 @@ export function EditorShell({ orgSlug, project, initialPages, initialPublicId }:
     history.index = history.stack.length - 1;
 
     schedule(pages);
-  }, [activeId, pages, schedule]);
+  }, [activePage, captureGeometry, pages, schedule]);
 
   // --- Outils ---------------------------------------------------------------
 
@@ -219,6 +409,99 @@ export function EditorShell({ orgSlug, project, initialPages, initialPublicId }:
     },
     [activePage, commit, project.id],
   );
+
+  // --- Mutation des éléments interactifs ------------------------------------
+
+  const redraw = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !activePage) return;
+    syncProjections(canvas, activePage.id);
+  }, [activePage, syncProjections]);
+
+  const addElement = useCallback(
+    (kind: ElementKind) => {
+      const canvas = canvasRef.current;
+      if (!canvas || !activePage) return;
+
+      const preset = ELEMENT_PRESETS[kind];
+      const width = Math.min(preset.widthPx, activePage.widthPx * 0.9);
+      const height = Math.min(preset.heightPx, activePage.heightPx * 0.9);
+
+      // Décalage en cascade : deux clics successifs ne superposent pas deux
+      // boutons identiques, l'utilisateur n'aurait aucun moyen de les distinguer.
+      const existing = Object.values(elementsRef.current).filter(
+        (element) => element.pageId === activePage.id,
+      );
+      const offset = (existing.length % 6) * 28;
+      const left = Math.min(
+        Math.max((activePage.widthPx - width) / 2 + offset, 0),
+        Math.max(0, activePage.widthPx - width),
+      );
+      const top = Math.min(
+        Math.max((activePage.heightPx - height) / 2 + offset, 0),
+        Math.max(0, activePage.heightPx - height),
+      );
+
+      const bounds = toNormalizedBounds(
+        { left, top, width, height },
+        { widthPx: activePage.widthPx, heightPx: activePage.heightPx },
+      );
+
+      const record: EditorElement = {
+        id: `el_${globalThis.crypto.randomUUID()}`,
+        pageId: activePage.id,
+        kind,
+        label: preset.label,
+        config: defaultConfig(kind),
+        ...bounds,
+        rotation: 0,
+        opacity: 1,
+        zIndex: existing.reduce((max, element) => Math.max(max, element.zIndex), 0) + 1,
+        visible: true,
+      };
+
+      elementsRef.current[record.id] = record;
+      syncProjections(canvas, activePage.id);
+
+      const target = canvas
+        .getObjects()
+        .find((object) => (object as ProjectedObject).elementId === record.id);
+      if (target) {
+        canvas.setActiveObject(target);
+        canvas.requestRenderAll();
+      }
+
+      setSelectedElementId(record.id);
+      commit();
+    },
+    [activePage, commit, syncProjections],
+  );
+
+  const patchElement = useCallback(
+    (patch: Partial<Pick<EditorElement, "label" | "config">>) => {
+      if (!selectedElementId) return;
+      const record = elementsRef.current[selectedElementId];
+      if (!record) return;
+
+      elementsRef.current[record.id] = { ...record, ...patch };
+      redraw();
+      // Le champ est contrôlé par le record : sans ce re-rendu, la saisie
+      // n'apparaîtrait pas dans l'inspecteur (Fabric ne pilote pas React).
+      setDraftTick((tick) => tick + 1);
+      commit();
+    },
+    [commit, redraw, selectedElementId],
+  );
+
+  const removeElement = useCallback(() => {
+    if (!selectedElementId) return;
+    const record = elementsRef.current[selectedElementId];
+    if (!record) return;
+    delete elementsRef.current[record.id];
+    setSelectedElementId(null);
+    redraw();
+    commit();
+  }, [commit, redraw, selectedElementId]);
 
   // --- Pages ----------------------------------------------------------------
 
@@ -302,10 +585,15 @@ export function EditorShell({ orgSlug, project, initialPages, initialPublicId }:
       if (!canvas || scene === undefined) return;
       history.index = index;
       scenesRef.current[activeId] = scene;
-      canvas.loadFromJSON(scene, () => canvas.requestRenderAll());
+      canvas.loadFromJSON(scene, () => {
+        // `loadFromJSON` vide la scène : les projections d'éléments doivent
+        // être redessinées, sinon un simple undo les ferait disparaître.
+        if (canvasRef.current) syncProjections(canvasRef.current, activeId);
+        canvas.requestRenderAll();
+      });
       schedule(pages);
     },
-    [activeId, pages, schedule],
+    [activeId, pages, schedule, syncProjections],
   );
 
   useEffect(() => {
@@ -332,8 +620,15 @@ export function EditorShell({ orgSlug, project, initialPages, initialPublicId }:
         const active = canvas.getActiveObjects();
         if (active.length > 0) {
           event.preventDefault();
-          active.forEach((object) => canvas.remove(object));
+          active.forEach((object) => {
+            // Supprimer la projection sans supprimer le record recréerait
+            // l'élément au prochain rendu : les deux meurent ensemble.
+            const elementId = (object as ProjectedObject).elementId;
+            if (elementId) delete elementsRef.current[elementId];
+            canvas.remove(object);
+          });
           canvas.discardActiveObject();
+          setSelectedElementId(null);
           canvas.requestRenderAll();
           commit();
         }
@@ -543,6 +838,12 @@ export function EditorShell({ orgSlug, project, initialPages, initialPublicId }:
               onReady={(canvas) => {
                 canvasRef.current = canvas;
               }}
+              onAfterLoad={(canvas) => {
+                syncProjections(canvas, activePage.id);
+              }}
+              onSelectionChange={(ids) => {
+                setSelectedElementId(ids.find((id) => elementsRef.current[id]) ?? null);
+              }}
               onSceneChange={commit}
             />
           ) : null}
@@ -583,6 +884,115 @@ export function EditorShell({ orgSlug, project, initialPages, initialPublicId }:
                 }}
               />
             </label>
+          </div>
+
+          <div className="h-px bg-white/10" />
+
+          {/* Éléments interactifs : la pastille posée ici devient un CTA réel
+              dans le lecteur public (overlay normalisé, pas une image). */}
+          <div>
+            <p className="font-mono text-[0.55rem] uppercase tracking-[0.14em] text-paper-200/40">
+              Interactif
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-1.5">
+              {INSERTABLE_KINDS.map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => addElement(kind)}
+                  className="rounded border border-brass-500/30 bg-brass-500/5 px-2 py-2 text-caption text-paper-100 hover:bg-brass-500/15"
+                >
+                  <span aria-hidden className="mr-1 text-brass-300">
+                    {ELEMENT_PRESETS[kind].glyph}
+                  </span>
+                  {KIND_BUTTON_LABEL[kind]}
+                </button>
+              ))}
+            </div>
+
+            {selectedElement ? (
+              <div className="mt-2 rounded border border-brass-500/40 bg-ink-900/60 p-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[0.5rem] uppercase tracking-[0.12em] text-brass-300">
+                    {KIND_BUTTON_LABEL[selectedElement.kind]}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={removeElement}
+                    className="text-[0.6rem] text-paper-200/50 hover:text-signal-danger"
+                    aria-label="Supprimer l'élément"
+                  >
+                    Supprimer
+                  </button>
+                </div>
+
+                <label className="mt-2 block text-[0.6rem] text-paper-200/50">
+                  Libellé
+                  <input
+                    type="text"
+                    value={selectedElement.label ?? ""}
+                    maxLength={80}
+                    onChange={(event) => patchElement({ label: event.target.value })}
+                    className="mt-0.5 w-full rounded border border-white/15 bg-ink-950 px-2 py-1 text-caption text-paper-100 outline-none focus:border-brass-500/60"
+                  />
+                </label>
+
+                {selectedElement.kind === "QR" ? (
+                  <p className="mt-2 text-[0.6rem] leading-relaxed text-paper-200/45">
+                    Le QR encode l&apos;adresse publique du cahier, générée à la publication.
+                  </p>
+                ) : (
+                  <label className="mt-2 block text-[0.6rem] text-paper-200/50">
+                    {ELEMENT_PRESETS[selectedElement.kind].fieldLabel}
+                    <input
+                      type="text"
+                      value={String(
+                        selectedElement.kind === "BUTTON_WHATSAPP"
+                          ? selectedElement.config.phone ?? ""
+                          : selectedElement.config.url ?? "",
+                      )}
+                      placeholder={ELEMENT_PRESETS[selectedElement.kind].placeholder}
+                      onChange={(event) =>
+                        patchElement({
+                          config:
+                            selectedElement.kind === "BUTTON_WHATSAPP"
+                              ? { ...selectedElement.config, phone: event.target.value }
+                              : { ...selectedElement.config, url: event.target.value },
+                        })
+                      }
+                      className="mt-0.5 w-full rounded border border-white/15 bg-ink-950 px-2 py-1 text-caption text-paper-100 outline-none focus:border-brass-500/60"
+                    />
+                  </label>
+                )}
+
+                {selectedElement.kind === "BUTTON_WHATSAPP" ? (
+                  <label className="mt-2 block text-[0.6rem] text-paper-200/50">
+                    Message pré-rempli
+                    <textarea
+                      value={String(selectedElement.config.message ?? "")}
+                      maxLength={300}
+                      rows={2}
+                      onChange={(event) =>
+                        patchElement({
+                          config: { ...selectedElement.config, message: event.target.value },
+                        })
+                      }
+                      className="mt-0.5 w-full resize-none rounded border border-white/15 bg-ink-950 px-2 py-1 text-caption text-paper-100 outline-none focus:border-brass-500/60"
+                    />
+                  </label>
+                ) : null}
+
+                {elementIssues.length > 0 ? (
+                  <ul className="mt-2 space-y-1">
+                    {elementIssues.map((issue) => (
+                      <li key={`${issue.field}:${issue.message}`} className="text-[0.6rem] text-signal-danger">
+                        {issue.message}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           <div className="h-px bg-white/10" />

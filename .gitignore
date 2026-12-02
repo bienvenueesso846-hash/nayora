@@ -22,3 +22,4 @@ next-env.d.ts
 
 # Artefacts runtime de la plateforme
 .buyer-execution-hooks/
+.vercel

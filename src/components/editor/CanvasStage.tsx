@@ -38,6 +38,12 @@ export interface CanvasStageProps {
   readonly onSelectionChange?: (ids: readonly string[]) => void;
   readonly onZoomChange?: (zoom: number) => void;
   readonly onReady?: (canvas: fabric.Canvas) => void;
+  /**
+   * Appelé après chaque chargement de scène. Les projections d'éléments
+   * interactifs ne vivent pas dans le JSON Fabric : l'éditeur les redessine
+   * ici, sinon elles disparaîtraient à chaque changement de page.
+   */
+  readonly onAfterLoad?: (canvas: fabric.Canvas) => void;
 }
 
 const MIN_ZOOM = 0.05;
@@ -54,6 +60,7 @@ export function CanvasStage({
   onSelectionChange,
   onZoomChange,
   onReady,
+  onAfterLoad,
 }: CanvasStageProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const canvasElRef = useRef<HTMLCanvasElement | null>(null);
@@ -66,6 +73,12 @@ export function CanvasStage({
 
   const [zoom, setZoom] = useState(1);
   const [loading, setLoading] = useState(true);
+
+  // Le callback de post-chargement change à chaque rendu du parent ; passer par
+  // une ref évite de relancer `loadFromJSON` (et donc de perdre la sélection)
+  // chaque fois que l'inspecteur se redessine.
+  const afterLoadRef = useRef<CanvasStageProps["onAfterLoad"]>(onAfterLoad);
+  afterLoadRef.current = onAfterLoad;
 
   /** Applique un facteur de zoom en conservant les dimensions monde. */
   const applyZoom = useCallback((next: number) => {
@@ -302,6 +315,7 @@ export function CanvasStage({
       }
       canvas.requestRenderAll();
       fitToViewport();
+      afterLoadRef.current?.(canvas);
       setLoading(false);
     });
 

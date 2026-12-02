@@ -1,7 +1,11 @@
 import { notFound } from "next/navigation";
 import { asTenant, requireOrg } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
-import { EditorShell, type EditorPage } from "@/components/editor/EditorShell";
+import {
+  EditorShell,
+  type EditorElement,
+  type EditorPage,
+} from "@/components/editor/EditorShell";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +38,22 @@ export default async function EditorPage({
             safeMm: true,
             backgroundColor: true,
             canvasJson: true,
+            elements: {
+              select: {
+                id: true,
+                kind: true,
+                label: true,
+                config: true,
+                x: true,
+                y: true,
+                width: true,
+                height: true,
+                rotation: true,
+                opacity: true,
+                zIndex: true,
+                visible: true,
+              },
+            },
           },
         },
       },
@@ -56,6 +76,24 @@ export default async function EditorPage({
     scene: page.canvasJson,
   }));
 
+  const initialElements: EditorElement[] = project.pages.flatMap((page) =>
+    page.elements.map((element) => ({
+      id: element.id,
+      pageId: page.id,
+      kind: element.kind,
+      label: element.label,
+      config: (element.config ?? {}) as Record<string, unknown>,
+      x: element.x,
+      y: element.y,
+      width: element.width,
+      height: element.height,
+      rotation: element.rotation,
+      opacity: element.opacity,
+      zIndex: element.zIndex,
+      visible: element.visible,
+    })),
+  );
+
   return (
     <EditorShell
       orgSlug={ctx.organization.slug}
@@ -65,6 +103,7 @@ export default async function EditorPage({
         revision: project.updatedAt.getTime(),
       }}
       initialPages={initialPages}
+      initialElements={initialElements}
       initialPublicId={
         project.publication?.status === "LIVE" ? project.publication.publicId : null
       }
