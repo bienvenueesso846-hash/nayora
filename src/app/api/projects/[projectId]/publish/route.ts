@@ -32,8 +32,8 @@ export async function POST(request: Request, { params }: { params: { projectId: 
   };
 
   try {
-    const result = await asTenant(ctx, async () => {
-      const pages = await prisma.page.findMany({
+    const result = await asTenant(ctx, async (db) => {
+      const pages = await db.page.findMany({
         where: { projectId: params.projectId },
         orderBy: { position: "asc" },
         select: {
@@ -52,7 +52,7 @@ export async function POST(request: Request, { params }: { params: { projectId: 
       if (pages.length === 0) throw new Error("empty_project");
 
       const [elements, project] = await Promise.all([
-        prisma.pageElement.findMany({
+        db.pageElement.findMany({
           where: { page: { projectId: params.projectId }, visible: true },
           select: {
             id: true,
@@ -71,18 +71,18 @@ export async function POST(request: Request, { params }: { params: { projectId: 
             qrCodeId: true,
           },
         }),
-        prisma.project.findUniqueOrThrow({
+        db.project.findUniqueOrThrow({
           where: { id: params.projectId },
           select: { title: true, slug: true, updatedAt: true, organization: { select: { name: true } } },
         }),
       ]);
 
-      const lastSequence = await prisma.projectVersion.aggregate({
+      const lastSequence = await db.projectVersion.aggregate({
         where: { projectId: params.projectId },
         _max: { sequence: true },
       });
 
-      const version = await prisma.projectVersion.create({
+      const version = await db.projectVersion.create({
         data: {
           projectId: params.projectId,
           createdById: access.user.id,
@@ -96,13 +96,13 @@ export async function POST(request: Request, { params }: { params: { projectId: 
         select: { id: true },
       });
 
-      const existing = await prisma.publication.findUnique({
+      const existing = await db.publication.findUnique({
         where: { projectId: params.projectId },
         select: { id: true, publicId: true },
       });
 
       const publication = existing
-        ? await prisma.publication.update({
+        ? await db.publication.update({
             where: { projectId: params.projectId },
             data: {
               versionId: version.id,
@@ -113,7 +113,7 @@ export async function POST(request: Request, { params }: { params: { projectId: 
             },
             select: { publicId: true },
           })
-        : await prisma.publication.create({
+        : await db.publication.create({
             data: {
               projectId: params.projectId,
               versionId: version.id,
@@ -128,7 +128,7 @@ export async function POST(request: Request, { params }: { params: { projectId: 
             select: { publicId: true },
           });
 
-      const touched = await prisma.project.update({
+      const touched = await db.project.update({
         where: { id: params.projectId },
         data: { status: "PUBLISHED", publishedAt: new Date() },
         select: { updatedAt: true },

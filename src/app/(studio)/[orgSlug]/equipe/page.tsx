@@ -20,8 +20,8 @@ export default async function TeamPage({ params }: { params: { orgSlug: string }
   const ctx = await requireOrg(params.orgSlug);
   const canManage = ctx.role === "OWNER" || ctx.role === "ADMIN";
 
-  const members = await asTenant(ctx, () =>
-    prisma.membership.findMany({
+  const members = await asTenant(ctx, (db) =>
+    db.membership.findMany({
       orderBy: { createdAt: "asc" },
       select: {
         id: true,
@@ -44,17 +44,17 @@ export default async function TeamPage({ params }: { params: { orgSlug: string }
     // On ne retire jamais le dernier propriétaire : l'organisation deviendrait
     // orpheline, sans personne pour payer ni transférer.
     if (role !== "OWNER") {
-      const owners = await asTenant(current, () =>
-        prisma.membership.count({ where: { role: "OWNER" } }),
+      const owners = await asTenant(current, (db) =>
+        db.membership.count({ where: { role: "OWNER" } }),
       );
-      const target = await asTenant(current, () =>
-        prisma.membership.findUnique({ where: { id: membershipId }, select: { role: true } }),
+      const target = await asTenant(current, (db) =>
+        db.membership.findUnique({ where: { id: membershipId }, select: { role: true } }),
       );
       if (target?.role === "OWNER" && owners <= 1) return;
     }
 
-    await asTenant(current, () =>
-      prisma.membership.update({ where: { id: membershipId }, data: { role } }),
+    await asTenant(current, (db) =>
+      db.membership.update({ where: { id: membershipId }, data: { role } }),
     );
     revalidatePath(`/${current.organization.slug}/equipe`);
   }

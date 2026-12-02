@@ -71,12 +71,12 @@ export async function PATCH(
   };
 
   try {
-    const updatedAt = await asTenant(ctx, async () => {
+    const updatedAt = await asTenant(ctx, async (db) => {
       const pageIds = document.pages.map((page) => page.id);
 
       // Une page inconnue du projet = payload corrompu ou tentative d'écriture
       // sur le projet d'un autre. On refuse l'ensemble plutôt que de deviner.
-      const owned = await prisma.page.count({
+      const owned = await db.page.count({
         where: { projectId: params.projectId, id: { in: pageIds } },
       });
       if (owned !== pageIds.length) {
@@ -84,7 +84,7 @@ export async function PATCH(
       }
 
       for (const page of document.pages) {
-        await prisma.page.update({
+        await db.page.update({
           where: { id: page.id },
           data: {
             position: page.position,
@@ -104,10 +104,10 @@ export async function PATCH(
       // les autres pages gardent leurs CTA, un autosave ne les efface pas.
       const touchedPageIds = new Set(document.elements.map((element) => element.pageId));
       for (const pageId of touchedPageIds) {
-        await prisma.pageElement.deleteMany({ where: { pageId } });
+        await db.pageElement.deleteMany({ where: { pageId } });
       }
       if (document.elements.length > 0) {
-        await prisma.pageElement.createMany({
+        await db.pageElement.createMany({
           data: document.elements.map((element) => ({
             id: element.id,
             pageId: element.pageId,
@@ -128,7 +128,7 @@ export async function PATCH(
         });
       }
 
-      const project = await prisma.project.update({
+      const project = await db.project.update({
         where: { id: params.projectId },
         data: { updatedAt: new Date() },
         select: { updatedAt: true },

@@ -60,8 +60,8 @@ export async function POST(request: Request, { params }: { params: { projectId: 
       role: access.role,
     };
 
-    const asset = await asTenant(ctx, () =>
-      prisma.asset.create({
+    const asset = await asTenant(ctx, (db) =>
+      db.asset.create({
         data: {
           organizationId: access.project.organizationId,
           projectId: params.projectId,

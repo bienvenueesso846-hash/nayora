@@ -21,8 +21,8 @@ const TYPES: Array<{ value: ProjectType; label: string }> = [
 export default async function ProjectsPage({ params }: { params: { orgSlug: string } }) {
   const ctx = await requireOrg(params.orgSlug);
 
-  const projects = await asTenant(ctx, () =>
-    prisma.project.findMany({
+  const projects = await asTenant(ctx, (db) =>
+    db.project.findMany({
       where: { deletedAt: null },
       orderBy: { updatedAt: "desc" },
       select: {

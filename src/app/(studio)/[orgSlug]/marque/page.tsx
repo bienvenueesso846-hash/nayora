@@ -14,8 +14,8 @@ interface BrandColor {
 export default async function BrandPage({ params }: { params: { orgSlug: string } }) {
   const ctx = await requireOrg(params.orgSlug);
 
-  const kits = await asTenant(ctx, () =>
-    prisma.brandKit.findMany({
+  const kits = await asTenant(ctx, (db) =>
+    db.brandKit.findMany({
       orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
       select: { id: true, name: true, isDefault: true, colors: true, fonts: true, updatedAt: true },
     }),

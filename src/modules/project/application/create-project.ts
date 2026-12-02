@@ -23,10 +23,10 @@ export async function createProject(ctx: OrgContext, input: CreateProjectInput) 
   const preset = FORMAT_PRESETS[input.preset ?? "A4"] ?? FORMAT_PRESETS.A4;
   const spec = toRenderSpec(preset);
 
-  return asTenant(ctx, async () => {
+  return asTenant(ctx, async (db) => {
     const slug = await uniqueSlug(ctx.organization.id, title);
 
-    return prisma.project.create({
+    return db.project.create({
       data: {
         organizationId: ctx.organization.id,
         createdById: ctx.user.id,

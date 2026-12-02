@@ -18,12 +18,12 @@ const TYPE_LABEL: Record<string, string> = {
 export default async function DashboardPage({ params }: { params: { orgSlug: string } }) {
   const ctx = await requireOrg(params.orgSlug);
 
-  const { projects, published, views, recent } = await asTenant(ctx, async () => {
+  const { projects, published, views, recent } = await asTenant(ctx, async (db) => {
     const [projects, published, views, recent] = await Promise.all([
-      prisma.project.count({ where: { deletedAt: null } }),
-      prisma.publication.count({ where: { status: "LIVE" } }),
-      prisma.publication.aggregate({ _sum: { viewCount: true } }),
-      prisma.project.findMany({
+      db.project.count({ where: { deletedAt: null } }),
+      db.publication.count({ where: { status: "LIVE" } }),
+      db.publication.aggregate({ _sum: { viewCount: true } }),
+      db.project.findMany({
         where: { deletedAt: null },
         orderBy: { updatedAt: "desc" },
         take: 6,

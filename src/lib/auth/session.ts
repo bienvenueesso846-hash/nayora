@@ -8,8 +8,12 @@
 import { notFound, redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { auth } from "@/auth";
-import { basePrisma } from "@/lib/db/prisma";
-import { runWithTenant, type MembershipRole, type TenantContext } from "@/lib/db/tenant-context";
+import type { Prisma } from "@prisma/client";
+import { basePrisma, withTenant } from "@/lib/db/prisma";
+import type { MembershipRole, TenantContext } from "@/lib/db/tenant-context";
+
+/** Client transactionnel : seule voie d'accès aux tables sous RLS. */
+export type TenantScope = Prisma.TransactionClient;
 
 export interface SessionUser {
   readonly id: string;
@@ -81,13 +85,25 @@ export function tenantContext(ctx: OrgContext): TenantContext {
  * Exécute une lecture/écriture dans le contexte tenant (ALS + extension Prisma).
  * À utiliser pour TOUTE requête portant sur un modèle multi-tenant.
  */
-export async function asTenant<T>(ctx: OrgContext, fn: () => Promise<T>): Promise<T> {
-  // `await fn()` DOIT se produire à l'intérieur de la portée ALS.
-  // Un PrismaPromise est paresseux : il ne s'exécute qu'au `.then()`. Si on
-  // retournait la promesse telle quelle, l'abonnement serait fait après la
-  // sortie de `runWithTenant` et l'extension ne verrait aucun contexte —
-  // exactement le bug qui faisait échouer l'éditeur en 500.
-  return runWithTenant(tenantContext(ctx), async () => await fn());
+export async function asTenant<T>(
+  ctx: OrgContext,
+  fn: (db: TenantScope) => Promise<T>,
+): Promise<T> {
+  // Deux garanties, pas une.
+  //
+  // 1. `withTenant` ouvre une transaction et y pose `app.current_org_id` :
+  //    c'est ce que lit la RLS PostgreSQL. Sans cela, la seconde barrière
+  //    d'isolation n'existe pas — et c'est exactement ce qui rendait le
+  //    studio aveugle quand on a armé `FORCE ROW LEVEL SECURITY`.
+  //
+  // 2. La transaction porte aussi la portée AsyncLocalStorage, donc
+  //    l'extension Prisma voit le contexte. Un PrismaPromise étant paresseux,
+  //    `fn` doit être invoqué *dans* la portée — `withTenant` s'en charge.
+  //
+  // Conséquence pour les appelants : les requêtes passent par `db`, le client
+  // transactionnel fourni. Utiliser `prisma` (le client global) à l'intérieur
+  // de ce bloc sortirait de la transaction, et donc du contexte SQL.
+  return withTenant(tenantContext(ctx), (tx) => fn(tx));
 }
 
 export async function listOrganizationsForUser(userId: string) {

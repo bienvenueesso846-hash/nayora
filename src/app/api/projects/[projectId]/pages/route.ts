@@ -26,14 +26,14 @@ export async function POST(request: Request, { params }: { params: { projectId: 
     role: access.role,
   };
 
-  const page = await asTenant(ctx, async () => {
-    const last = await prisma.page.findFirst({
+  const page = await asTenant(ctx, async (db) => {
+    const last = await db.page.findFirst({
       where: { projectId: params.projectId },
       orderBy: { position: "desc" },
       select: { position: true, widthPx: true, heightPx: true, dpi: true, bleedMm: true, safeMm: true },
     });
 
-    const created = await prisma.page.create({
+    const created = await db.page.create({
       data: {
         projectId: params.projectId,
         position: (last?.position ?? -1) + 1,
@@ -62,7 +62,7 @@ export async function POST(request: Request, { params }: { params: { projectId: 
       },
     });
 
-    const touched = await prisma.project.update({
+    const touched = await db.project.update({
       where: { id: params.projectId },
       data: { updatedAt: new Date() },
       select: { updatedAt: true },
@@ -88,35 +88,37 @@ export async function DELETE(request: Request, { params }: { params: { projectId
     role: access.role,
   };
 
-  const result = await asTenant(ctx, async () => {
-    const total = await prisma.page.count({ where: { projectId: params.projectId } });
+  const result = await asTenant(ctx, async (db) => {
+    const total = await db.page.count({ where: { projectId: params.projectId } });
     if (total <= 1) return { ok: false, reason: "last_page" as const };
 
-    const target = await prisma.page.findFirst({
+    const target = await db.page.findFirst({
       where: { id: pageId, projectId: params.projectId },
       select: { position: true },
     });
     if (!target) return { ok: false, reason: "not_found" as const };
 
-    const revision = await prisma.$transaction(async (tx) => {
-      await tx.page.delete({ where: { id: pageId } });
+    // `db` est DÉJÀ une transaction : en ouvrir une seconde est impossible
+    // (Prisma refuse.TransactionClient.$transaction). On réutilise la portée.
+    const revision = await (async () => {
+      await db.page.delete({ where: { id: pageId } });
       // Réindexation 0..n-1 : la contrainte différée autorise la permutation
       // tant qu'elle est cohérente au commit.
-      const rest = await tx.page.findMany({
+      const rest = await db.page.findMany({
         where: { projectId: params.projectId },
         orderBy: { position: "asc" },
         select: { id: true, position: true },
       });
       for (const [index, page] of rest.entries()) {
         if (page.position !== index) {
-          await tx.page.update({ where: { id: page.id }, data: { position: index } });
+          await db.page.update({ where: { id: page.id }, data: { position: index } });
         }
       }
-      await tx.project.update({
+      await db.project.update({
         where: { id: params.projectId },
         data: { updatedAt: new Date() },
       });
-    });
+    })();
 
     return { ok: true as const };
   });

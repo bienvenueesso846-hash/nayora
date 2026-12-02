@@ -1,4 +1,4 @@
-import { basePrisma } from "@/lib/db/prisma";
+import { withUser } from "@/lib/db/prisma";
 import { getSessionUser, type OrgContext, type SessionUser } from "@/lib/auth/session";
 import type { MembershipRole } from "@/lib/db/tenant-context";
 
@@ -26,7 +26,10 @@ export async function requireProjectAccess(projectId: string): Promise<ProjectAc
   const user = await getSessionUser();
   if (!user) return null;
 
-  const project = await basePrisma.project.findFirst({
+  // Sous RLS, `projects` n'est lisible que par le tenant courant. Ici le tenant
+  // n'est pas encore connu : la lecture passe donc par la portée utilisateur,
+  // dont la politique borne le résultat aux organisations dont il est membre.
+  const project = await withUser(user.id, (tx) => tx.project.findFirst({
     where: {
       id: projectId,
       deletedAt: null,
@@ -52,7 +55,7 @@ export async function requireProjectAccess(projectId: string): Promise<ProjectAc
         },
       },
     },
-  });
+  }));
 
   if (!project) return null;
 

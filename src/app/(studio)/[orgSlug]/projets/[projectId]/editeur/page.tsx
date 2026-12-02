@@ -16,8 +16,8 @@ export default async function EditorPage({
 }) {
   const ctx = await requireOrg(params.orgSlug);
 
-  const project = await asTenant(ctx, () =>
-    prisma.project.findFirst({
+  const project = await asTenant(ctx, (db) =>
+    db.project.findFirst({
       where: { id: params.projectId, deletedAt: null },
       select: {
         id: true,

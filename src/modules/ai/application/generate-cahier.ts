@@ -124,10 +124,10 @@ export async function generateCahier(
     targetPages,
   });
 
-  const { projectId, pageCount } = await asTenant(ctx, async () => {
+  const { projectId, pageCount } = await asTenant(ctx, async (db) => {
     const slug = await uniqueSlug(ctx.organization.id, input.title);
 
-    const project = await prisma.project.create({
+    const project = await db.project.create({
       data: {
         organizationId: ctx.organization.id,
         createdById: ctx.user.id,
@@ -162,7 +162,7 @@ export async function generateCahier(
       select: { id: true, pageCount: true },
     });
 
-    await prisma.aiJob.create({
+    await db.aiJob.create({
       data: {
         organizationId: ctx.organization.id,
         projectId: project.id,

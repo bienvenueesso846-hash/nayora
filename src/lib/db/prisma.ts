@@ -199,6 +199,29 @@ export async function withTenant<T>(
 }
 
 /**
+ * Lecture « pré-contexte » : résoudre à quelle organisation appartient un
+ * utilisateur avant de connaître cette organisation.
+ *
+ * Cas d'usage unique et volontairement étroit : `requireProjectAccess` reçoit
+ * un `projectId` et doit vérifier l'appartenance. Il ne peut pas poser
+ * `app.current_org_id` puisqu'il ne le connaît pas encore — mais il connaît
+ * l'utilisateur. La politique RLS de `projects` accepte donc une lecture
+ * bornée aux organisations dont l'utilisateur est membre.
+ *
+ * Ce n'est pas un contournement : la portée reste déterminée par la base
+ * (`memberships`), jamais par une valeur fournie par le client.
+ */
+export async function withUser<T>(
+  userId: string,
+  fn: (tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+  return basePrisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.current_user_id', ${userId}, true)`;
+    return fn(tx);
+  });
+}
+
+/**
  * Connexion hors tenant (webhooks Stripe, jobs système, seed).
  * Volontairement nommée pour être repérable en revue de code.
  */
