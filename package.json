@@ -18,7 +18,8 @@
     "db:deploy": "prisma migrate deploy && psql \"$DIRECT_DATABASE_URL\" -f prisma/constraints.sql",
     "db:studio": "prisma studio",
     "db:seed": "tsx prisma/seed.ts",
-    "worker": "tsx workers/index.ts"
+    "worker": "tsx workers/index.ts",
+    "postinstall": "prisma generate"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
