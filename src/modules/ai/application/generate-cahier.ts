@@ -82,6 +82,11 @@ export async function generateCahier(
   });
 
   let costUsd = estimateCostUsd(llm.model, llm.usage);
+  // Consommation cumulée : une reprise consomme deux appels, et le job doit
+  // porter le total. Sinon `costUsd` inclut la reprise alors que les tokens
+  // n'en comptent qu'un — un écart qui rend le coût par token absurde.
+  let usage = llm.usage;
+  let model = llm.model;
   const limit = Number(process.env.AI_MAX_COST_USD_PER_JOB ?? 0.75);
 
   let attempt = parseCahierSpec(llm.text);
@@ -100,6 +105,11 @@ export async function generateCahier(
       { temperature: 0.1, maxTokens: 4096 },
     );
     costUsd += estimateCostUsd(retry.model, retry.usage);
+    usage = {
+      inputTokens: usage.inputTokens + retry.usage.inputTokens,
+      outputTokens: usage.outputTokens + retry.usage.outputTokens,
+    };
+    model = retry.model;
     attempt = parseCahierSpec(retry.text);
   }
 
@@ -132,7 +142,7 @@ export async function generateCahier(
           bleedMm: 3,
           safeMm: 5,
           generatedBy: "ai",
-          provider: llm.model,
+          provider: model,
         },
         pages: {
           create: pages.map((page) => ({
@@ -168,8 +178,8 @@ export async function generateCahier(
           targetPages,
         },
         output: { projectId: project.id, pages: pages.length },
-        tokenInput: llm.usage.inputTokens,
-        tokenOutput: llm.usage.outputTokens,
+        tokenInput: usage.inputTokens,
+        tokenOutput: usage.outputTokens,
         costUsd,
         startedAt: new Date(),
         completedAt: new Date(),
@@ -183,7 +193,7 @@ export async function generateCahier(
     projectId,
     pageCount,
     provider: config.provider,
-    model: llm.model,
+    model,
     costUsd,
   };
 }
