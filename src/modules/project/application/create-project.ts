@@ -1,8 +1,10 @@
-import type { ProjectType } from "@prisma/client";
+import type { Prisma, ProjectType } from "@prisma/client";
 import { asTenant, type OrgContext } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { slugify } from "@/lib/utils";
 import { FORMAT_PRESETS, toRenderSpec } from "@/config/formats";
+import { blueprintFor, paletteFromBrand } from "@/config/layouts";
+import { toBrandTokens } from "@/modules/brand/domain/brand-tokens";
 
 export interface CreateProjectInput {
   readonly title: string;
@@ -26,6 +28,26 @@ export async function createProject(ctx: OrgContext, input: CreateProjectInput) 
   return asTenant(ctx, async (db) => {
     const slug = await uniqueSlug(ctx.organization.id, title);
 
+    // Le brand kit nourrit la composition : accent et encre viennent de la
+    // charte, la grille et le papier restent ceux du document.
+    const brandKit = await db.brandKit.findFirst({
+      where: { organizationId: ctx.organization.id, isDefault: true },
+      select: { colors: true, fonts: true },
+    });
+    const brand = toBrandTokens(brandKit?.colors, brandKit?.fonts);
+    const palette = paletteFromBrand(brand);
+
+    const blueprint = blueprintFor(
+      type,
+      {
+        title,
+        geometry: { widthPx: spec.widthPx, heightPx: spec.heightPx },
+        brandName: ctx.organization.name,
+        pagination: true,
+      },
+      palette,
+    );
+
     return db.project.create({
       data: {
         organizationId: ctx.organization.id,
@@ -43,20 +65,18 @@ export async function createProject(ctx: OrgContext, input: CreateProjectInput) 
           colorMode: "RGB",
         },
         pages: {
-          create: [
-            {
-              position: 0,
-              name: "Couverture",
-              role: "COVER",
-              widthPx: spec.widthPx,
-              heightPx: spec.heightPx,
-              dpi: spec.dpi,
-              bleedMm: spec.bleedMm,
-              safeMm: spec.safeMm,
-              canvasJson: { version: "5.3.0", objects: [] },
-              backgroundColor: "#FFFFFF",
-            },
-          ],
+          create: blueprint.map((page, index) => ({
+            position: index,
+            name: page.name,
+            role: page.role,
+            widthPx: spec.widthPx,
+            heightPx: spec.heightPx,
+            dpi: spec.dpi,
+            bleedMm: spec.bleedMm,
+            safeMm: spec.safeMm,
+            canvasJson: { version: "5.3.0", objects: page.objects } as Prisma.InputJsonValue,
+            backgroundColor: page.backgroundColor,
+          })),
         },
       },
       select: { id: true, slug: true, title: true },
