@@ -29,7 +29,10 @@ interface ProviderPreset {
 const PRESETS: Record<LlmProviderId, ProviderPreset> = {
   groq: {
     baseUrl: "https://api.groq.com/openai/v1",
-    model: "llama-3.3-70b-versatile",
+    // `llama-3.3-70b-versatile` a disparu du catalogue Groq : sur un compte
+    // réel, l'appel renvoie 404 « model does not exist ». Le modèle a été
+    // constaté disponible sur une clé de production, d'où ce défaut.
+    model: "openai/gpt-oss-120b",
     apiKeyEnv: "GROQ_API_KEY",
     modelEnv: "GROQ_MODEL",
   },
