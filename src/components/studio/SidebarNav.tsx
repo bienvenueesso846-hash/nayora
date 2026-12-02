@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 const ITEMS = [
   { href: "", label: "Tableau de bord", exact: true },
   { href: "/projets", label: "Projets" },
+  { href: "/medias", label: "Médiathèque" },
   { href: "/ia", label: "Studio IA" },
   { href: "/marque", label: "Identité" },
   { href: "/equipe", label: "Équipe" },

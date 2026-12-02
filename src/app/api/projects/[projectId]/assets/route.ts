@@ -10,6 +10,8 @@
 import { NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
+import { averageColor, encodeBlurhash } from "@/lib/images/blurhash";
+import { planRenditions, renditionKey } from "@/lib/images/renditions";
 import { canEdit, requireProjectAccess } from "@/lib/projects/access";
 import { asTenant } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
@@ -85,8 +87,55 @@ export async function POST(request: Request, { params }: { params: { projectId: 
 
     await storage().put({ key, body: processed.data, contentType: "image/webp" });
 
-    const asset = await asTenant(ctx, (db) =>
-      db.asset.create({
+    // Empreinte floue : calculée sur une réduction 32 px, ce qui suffit
+    // largement — le BlurHash ne décrit que les basses fréquences.
+    const blurSource = await sharp(processed.data)
+      .resize({ width: 32, height: 32, fit: "inside" })
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+
+    const blurPixels = {
+      width: blurSource.info.width,
+      height: blurSource.info.height,
+      data: new Uint8Array(blurSource.data),
+    };
+    const blurhash = encodeBlurhash(blurPixels);
+    const placeholderColor = averageColor(blurPixels);
+
+    // Renditions : jamais plus grandes que l'original, et dédupliquées par
+    // largeur. Elles sont téléversées avant l'insertion, pour qu'aucune ligne
+    // ne référence un objet inexistant.
+    const prepared: Array<{
+      format: "WEBP";
+      width: number;
+      height: number;
+      storageKey: string;
+      byteSize: bigint;
+      quality: number;
+    }> = [];
+
+    for (const rendition of planRenditions(processed.info.width, processed.info.height)) {
+      const buffer = await sharp(processed.data)
+        .resize({ width: rendition.width, withoutEnlargement: true })
+        .webp({ quality: rendition.quality, effort: 3 })
+        .toBuffer();
+
+      const targetKey = renditionKey(key, rendition.suffix);
+      await storage().put({ key: targetKey, body: buffer, contentType: "image/webp" });
+
+      prepared.push({
+        format: "WEBP",
+        width: rendition.width,
+        height: rendition.height,
+        storageKey: targetKey,
+        byteSize: BigInt(buffer.byteLength),
+        quality: rendition.quality,
+      });
+    }
+
+    const stored = await asTenant(ctx, async (db) => {
+      const created = await db.asset.create({
         data: {
           organizationId: access.project.organizationId,
           projectId: params.projectId,
@@ -101,10 +150,23 @@ export async function POST(request: Request, { params }: { params: { projectId: 
           width: processed.info.width,
           height: processed.info.height,
           checksum,
+          blurhash,
+          metadata: { placeholderColor },
         },
         select: { id: true, width: true, height: true, storageKey: true },
-      }),
-    );
+      });
+
+      if (prepared.length > 0) {
+        await db.assetRendition.createMany({
+          data: prepared.map((rendition) => ({ ...rendition, assetId: created.id })),
+          skipDuplicates: true,
+        });
+      }
+
+      return { created, renditions: prepared };
+    });
+
+    const { created: asset, renditions } = stored;
 
     return NextResponse.json({
       asset: {
@@ -112,6 +174,13 @@ export async function POST(request: Request, { params }: { params: { projectId: 
         url: storage().publicUrl(asset.storageKey),
         width: asset.width,
         height: asset.height,
+        blurhash,
+        placeholderColor,
+        renditions: renditions.map((rendition) => ({
+          width: rendition.width,
+          height: rendition.height,
+          url: storage().publicUrl(rendition.storageKey),
+        })),
       },
     });
   } catch (error) {
