@@ -46,6 +46,37 @@ export async function POST(request: Request, { params }: { params: { projectId: 
       .webp({ quality: 86, effort: 4 })
       .toBuffer({ resolveWithObject: true });
 
+    const ctx = {
+      user: access.user,
+      organization: { id: access.project.organizationId, name: "", slug: "", plan: "" },
+      role: access.role,
+    };
+
+    // Déduplication AVANT l'upload, et non après.
+    //
+    // Placée après, elle produisait le pire des deux mondes : le fichier partait
+    // sous une clé neuve, puis la base renvoyait l'asset existant — donc une URL
+    // pointant vers un objet inexistant, et un orphelin facturé à chaque envoi.
+    // Ici, un doublon ne déclenche simplement aucun transfert.
+    const existing = await asTenant(ctx, (db) =>
+      db.asset.findFirst({
+        where: { organizationId: access.project.organizationId, checksum },
+        select: { id: true, storageKey: true, width: true, height: true },
+      }),
+    );
+
+    if (existing) {
+      return NextResponse.json({
+        asset: {
+          id: existing.id,
+          width: existing.width,
+          height: existing.height,
+          url: storage().publicUrl(existing.storageKey),
+          reused: true,
+        },
+      });
+    }
+
     const key = assetKey({
       organizationId: access.project.organizationId,
       projectId: params.projectId,
@@ -54,24 +85,8 @@ export async function POST(request: Request, { params }: { params: { projectId: 
 
     await storage().put({ key, body: processed.data, contentType: "image/webp" });
 
-    const ctx = {
-      user: access.user,
-      organization: { id: access.project.organizationId, name: "", slug: "", plan: "" },
-      role: access.role,
-    };
-
-    // Déduplication : le même fichier importé deux fois ne doit pas produire
-    // deux objets ni une erreur 500. La contrainte unique sur le checksum fait
-    // foi ; on la respecte en amont plutôt que de la laisser échouer. Le blob
-    // est réécrit sous la même clé (upsert côté stockage), donc rien ne fuit.
-    const asset = await asTenant(ctx, async (db) => {
-      const existing = await db.asset.findFirst({
-        where: { organizationId: access.project.organizationId, checksum },
-        select: { id: true, storageKey: true, width: true, height: true },
-      });
-      if (existing) return existing;
-
-      return db.asset.create({
+    const asset = await asTenant(ctx, (db) =>
+      db.asset.create({
         data: {
           organizationId: access.project.organizationId,
           projectId: params.projectId,
@@ -88,8 +103,8 @@ export async function POST(request: Request, { params }: { params: { projectId: 
           checksum,
         },
         select: { id: true, width: true, height: true, storageKey: true },
-      });
-    });
+      }),
+    );
 
     return NextResponse.json({
       asset: {
