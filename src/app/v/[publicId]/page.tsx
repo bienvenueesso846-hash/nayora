@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { basePrisma } from "@/lib/db/prisma";
 import { Flipbook, type FlipPage } from "@/components/reader/Flipbook";
+import { PasswordGate } from "@/components/reader/PasswordGate";
+import { ACCESS_COOKIE, readAccessToken } from "@/lib/publication/access-token";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +60,7 @@ async function loadPublication(publicId: string) {
       // une relation obligatoire dont la ligne est masquée fait planter le
       // moteur Prisma (`Option::unwrap()` sur None) au lieu de rendre null.
       readerSettings: true,
+      passwordHash: true,
       version: { select: { snapshot: true } },
     },
   });
@@ -85,11 +89,37 @@ export async function generateMetadata({
   };
 }
 
-export default async function ReaderPage({ params }: { params: { publicId: string } }) {
+export default async function ReaderPage({
+  params,
+  searchParams,
+}: {
+  params: { publicId: string };
+  searchParams: { erreur?: string };
+}) {
   const publication = await loadPublication(params.publicId);
 
   if (!publication || publication.status !== "LIVE") notFound();
   if (publication.visibility === "PRIVATE") notFound();
+
+  // Publication protégée : rien du cahier n'est sérialisé avant validation.
+  // Le jeton en cookie est vérifié côté serveur, lié à cette publication et à
+  // cette empreinte de mot de passe — changer le mot de passe invalide l'accès.
+  if (publication.visibility === "PASSWORD") {
+    if (!publication.passwordHash) notFound();
+
+    const token = (await cookies()).get(ACCESS_COOKIE)?.value;
+    const granted = readAccessToken(token, publication.publicId, publication.passwordHash) !== null;
+
+    if (!granted) {
+      return (
+        <PasswordGate
+          publicId={publication.publicId}
+          title={publication.seoTitle ?? "Cahier"}
+          failed={searchParams.erreur === "mot-de-passe"}
+        />
+      );
+    }
+  }
 
   const snapshot = publication.version.snapshot as {
     pages?: SnapshotPage[];

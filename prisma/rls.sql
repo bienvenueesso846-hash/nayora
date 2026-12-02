@@ -187,3 +187,44 @@ BEGIN
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
   END LOOP;
 END $$;
+
+-- 8. Organizations — lecture par appartenance, écriture par le tenant ----------
+--
+-- Particularité : `organizations` est lue AVANT qu'un contexte existe (résolution
+-- du slug à la connexion). Une politique `organizationId = app_current_org()`
+-- rendrait la connexion impossible.
+--
+-- La politique s'appuie donc sur `app.current_user_id`, posé par `withUser()` :
+-- un utilisateur ne voit que les organisations dont il est membre. La portée est
+-- déterminée par `memberships`, jamais par une valeur fournie par le client.
+--
+-- Cette table reste HORS du bloc FORCE : le propriétaire doit pouvoir créer une
+-- organisation à l'inscription, avant qu'aucun contexte n'existe.
+
+CREATE OR REPLACE FUNCTION app_current_user() RETURNS text
+  LANGUAGE sql STABLE
+  AS $$ SELECT nullif(current_setting('app.current_user_id', true), '') $$;
+
+ALTER TABLE organizations ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON organizations;
+CREATE POLICY tenant_isolation ON organizations
+  USING (
+    id = app_current_org()
+    OR id IN (SELECT m."organizationId" FROM memberships m WHERE m."userId" = app_current_user())
+  )
+  WITH CHECK (id = app_current_org() OR app_current_org() IS NULL);
+
+-- 9. Projects — lecture pré-contexte par appartenance ---------------------------
+--
+-- `requireProjectAccess` reçoit un projectId et doit vérifier l'appartenance
+-- avant de connaître l'organisation. La seconde branche couvre ce cas.
+
+DROP POLICY IF EXISTS tenant_isolation ON projects;
+CREATE POLICY tenant_isolation ON projects
+  USING (
+    "organizationId" = app_current_org()
+    OR "organizationId" IN (
+      SELECT m."organizationId" FROM memberships m WHERE m."userId" = app_current_user()
+    )
+  )
+  WITH CHECK ("organizationId" = app_current_org());

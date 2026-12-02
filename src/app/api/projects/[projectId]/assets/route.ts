@@ -60,8 +60,18 @@ export async function POST(request: Request, { params }: { params: { projectId: 
       role: access.role,
     };
 
-    const asset = await asTenant(ctx, (db) =>
-      db.asset.create({
+    // Déduplication : le même fichier importé deux fois ne doit pas produire
+    // deux objets ni une erreur 500. La contrainte unique sur le checksum fait
+    // foi ; on la respecte en amont plutôt que de la laisser échouer. Le blob
+    // est réécrit sous la même clé (upsert côté stockage), donc rien ne fuit.
+    const asset = await asTenant(ctx, async (db) => {
+      const existing = await db.asset.findFirst({
+        where: { organizationId: access.project.organizationId, checksum },
+        select: { id: true, storageKey: true, width: true, height: true },
+      });
+      if (existing) return existing;
+
+      return db.asset.create({
         data: {
           organizationId: access.project.organizationId,
           projectId: params.projectId,
@@ -78,8 +88,8 @@ export async function POST(request: Request, { params }: { params: { projectId: 
           checksum,
         },
         select: { id: true, width: true, height: true, storageKey: true },
-      }),
-    );
+      });
+    });
 
     return NextResponse.json({
       asset: {
