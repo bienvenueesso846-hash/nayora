@@ -12,6 +12,12 @@ import { fabric } from "fabric";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CanvasStage } from "@/components/editor/CanvasStage";
+import {
+  PropertyPanel,
+  type SelectionStyle,
+  type StylePatch,
+  type TextAlign,
+} from "@/components/editor/PropertyPanel";
 import { useAutosave } from "@/hooks/use-autosave";
 import { exportProjectPdf } from "@/lib/pdf/client-export";
 import { cn } from "@/lib/utils";
@@ -133,6 +139,8 @@ export function EditorShell({
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   /** Force le rendu de l'inspecteur quand un record change hors state React. */
   const [, setDraftTick] = useState(0);
+  /** Instantané de l'objet sélectionné, pour le panneau de propriétés. */
+  const [selectionStyle, setSelectionStyle] = useState<SelectionStyle | null>(null);
   /** Instantané de la pile d'objets, pour le panneau de calques. */
   const [layers, setLayers] = useState<Array<{ key: string; label: string; active: boolean }>>([]);
 
@@ -364,6 +372,103 @@ export function EditorShell({
     refreshLayersRef.current();
     schedule(pages);
   }, [activePage, captureGeometry, pages, schedule]);
+
+  // --- Propriétés de l'objet sélectionné -------------------------------------
+
+  /**
+   * Photographie l'objet actif. Fabric autorise `fill` à être un motif ou un
+   * dégradé : on ne transmet au panneau qu'une couleur exploitable, sinon un
+   * `<input type="color">` recevrait une valeur qu'il ne sait pas afficher.
+   */
+  const readSelectionStyle = useCallback((canvas: fabric.Canvas): SelectionStyle | null => {
+    const object = canvas.getActiveObject();
+    if (!object) return null;
+
+    const typed = object as fabric.Object & {
+      text?: string;
+      fontFamily?: string;
+      fontSize?: number;
+      textAlign?: string;
+      fontWeight?: string;
+      fontStyle?: string;
+      fill?: unknown;
+      stroke?: unknown;
+      strokeWidth?: number;
+      opacity?: number;
+      angle?: number;
+      lockMovementX?: boolean;
+      elementId?: string;
+    };
+
+    const kind =
+      typed.elementId !== undefined
+        ? "other"
+        : typeof typed.text === "string"
+          ? "text"
+          : object.type === "image"
+            ? "image"
+            : object.type === "rect" || object.type === "ellipse"
+              ? "shape"
+              : "other";
+
+    return {
+      kind,
+      fill: typeof typed.fill === "string" ? typed.fill : "#C6A15B",
+      stroke: typeof typed.stroke === "string" ? typed.stroke : "#C6A15B",
+      strokeWidth: typed.strokeWidth ?? 0,
+      opacity: typed.opacity ?? 1,
+      fontSize: typed.fontSize ?? 24,
+      fontFamily: typed.fontFamily ?? "Inter",
+      textAlign: (typed.textAlign as TextAlign | undefined) ?? "left",
+      bold: typed.fontWeight === "bold",
+      italic: typed.fontStyle === "italic",
+      angle: typed.angle ?? 0,
+      locked: Boolean(typed.lockMovementX),
+    };
+  }, []);
+
+  /**
+   * Applique un changement de style à l'objet actif.
+   *
+   * Le verrouillage passe par les quatre drapeaux de Fabric plutôt que par un
+   * état maison : c'est le moteur qui doit refuser le déplacement, pas
+   * l'interface qui doit le défaire après coup.
+   */
+  const applyStyle = useCallback(
+    (patch: StylePatch) => {
+      const canvas = canvasRef.current;
+      const target = canvas?.getActiveObject();
+      if (!canvas || !target) return;
+
+      const next: Record<string, unknown> = {};
+      if (patch.fill !== undefined) next.fill = patch.fill;
+      if (patch.stroke !== undefined) next.stroke = patch.stroke;
+      if (patch.strokeWidth !== undefined) next.strokeWidth = patch.strokeWidth;
+      if (patch.opacity !== undefined) next.opacity = patch.opacity;
+      if (patch.angle !== undefined) next.angle = patch.angle;
+      if (patch.fontSize !== undefined) next.fontSize = patch.fontSize;
+      if (patch.fontFamily !== undefined) next.fontFamily = patch.fontFamily;
+      if (patch.textAlign !== undefined) next.textAlign = patch.textAlign;
+      if (patch.bold !== undefined) next.fontWeight = patch.bold ? "bold" : "normal";
+      if (patch.italic !== undefined) next.fontStyle = patch.italic ? "italic" : "normal";
+      if (patch.locked !== undefined) {
+        next.lockMovementX = patch.locked;
+        next.lockMovementY = patch.locked;
+        next.lockScalingX = patch.locked;
+        next.lockScalingY = patch.locked;
+        next.lockRotation = patch.locked;
+        next.hasControls = !patch.locked;
+      }
+
+      target.set(next);
+      target.setCoords();
+      canvas.requestRenderAll();
+      setSelectionStyle(readSelectionStyle(canvas));
+      commit();
+    },
+    [commit, readSelectionStyle],
+  );
+
 
   const addShape = useCallback(
     (kind: "rect" | "ellipse") => {
@@ -966,10 +1071,12 @@ export function EditorShell({
               }}
               onAfterLoad={(canvas) => {
                 syncProjections(canvas, activePage.id);
+                setSelectionStyle(null);
                 refreshLayersRef.current();
               }}
               onSelectionChange={(ids) => {
                 setSelectedElementId(ids.find((id) => elementsRef.current[id]) ?? null);
+                if (canvasRef.current) setSelectionStyle(readSelectionStyle(canvasRef.current));
                 refreshLayersRef.current();
               }}
               onSceneChange={commit}
@@ -1136,6 +1243,10 @@ export function EditorShell({
               </div>
             ) : null}
           </div>
+
+          <div className="h-px bg-white/10" />
+
+          <PropertyPanel selection={selectionStyle} onChange={applyStyle} />
 
           <div className="h-px bg-white/10" />
 
