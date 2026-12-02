@@ -82,7 +82,12 @@ export function tenantContext(ctx: OrgContext): TenantContext {
  * À utiliser pour TOUTE requête portant sur un modèle multi-tenant.
  */
 export async function asTenant<T>(ctx: OrgContext, fn: () => Promise<T>): Promise<T> {
-  return runWithTenant(tenantContext(ctx), fn);
+  // `await fn()` DOIT se produire à l'intérieur de la portée ALS.
+  // Un PrismaPromise est paresseux : il ne s'exécute qu'au `.then()`. Si on
+  // retournait la promesse telle quelle, l'abonnement serait fait après la
+  // sortie de `runWithTenant` et l'extension ne verrait aucun contexte —
+  // exactement le bug qui faisait échouer l'éditeur en 500.
+  return runWithTenant(tenantContext(ctx), async () => await fn());
 }
 
 export async function listOrganizationsForUser(userId: string) {

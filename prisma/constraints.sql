@@ -36,7 +36,7 @@ BEGIN
   ) THEN
     ALTER TABLE pages
       ADD CONSTRAINT pages_project_position_uq
-      UNIQUE (project_id, position)
+      UNIQUE ("projectId", position)
       DEFERRABLE INITIALLY DEFERRED;
   END IF;
 END $$;

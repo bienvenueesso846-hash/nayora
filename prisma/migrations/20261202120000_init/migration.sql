@@ -44,7 +44,7 @@ CREATE TYPE "RenditionFormat" AS ENUM ('ORIGINAL', 'WEBP', 'AVIF', 'JPEG_PREVIEW
 CREATE TYPE "AnalysisStatus" AS ENUM ('QUEUED', 'EXTRACTING', 'STRUCTURING', 'LAYOUT_READY', 'FAILED');
 
 -- CreateEnum
-CREATE TYPE "AIProvider" AS ENUM ('OPENAI', 'QWEN', 'ANTHROPIC', 'MISTRAL');
+CREATE TYPE "AIProvider" AS ENUM ('GROQ', 'OPENAI', 'QWEN', 'ANTHROPIC', 'MISTRAL');
 
 -- CreateEnum
 CREATE TYPE "JobStatus" AS ENUM ('QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELLED');
@@ -74,6 +74,9 @@ CREATE TYPE "AnalyticsEventType" AS ENUM ('VIEW', 'PAGE_VIEW', 'PAGE_COMPLETE', 
 CREATE TYPE "ElementKind" AS ENUM ('LINK', 'BUTTON_WHATSAPP', 'VIDEO', 'AUDIO', 'QR', 'EMBED');
 
 -- CreateEnum
+CREATE TYPE "PlatformRole" AS ENUM ('USER', 'ADMIN', 'SUPERADMIN');
+
+-- CreateEnum
 CREATE TYPE "CommentStatus" AS ENUM ('OPEN', 'RESOLVED', 'WONTFIX');
 
 -- CreateTable
@@ -86,6 +89,7 @@ CREATE TABLE "users" (
     "passwordHash" TEXT,
     "locale" TEXT NOT NULL DEFAULT 'fr',
     "timezone" TEXT NOT NULL DEFAULT 'Europe/Paris',
+    "platformRole" "PlatformRole" NOT NULL DEFAULT 'USER',
     "lastSeenAt" TIMESTAMP(3),
     "onboardingCompletedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -149,6 +153,8 @@ CREATE TABLE "organizations" (
     "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "slug" TEXT NOT NULL,
+    "customDomain" TEXT,
+    "domainVerified" BOOLEAN NOT NULL DEFAULT false,
     "logoKey" TEXT,
     "plan" "PlanTier" NOT NULL DEFAULT 'FREE',
     "ownerId" TEXT NOT NULL,
@@ -305,6 +311,7 @@ CREATE TABLE "pages" (
     "role" "PageRole" NOT NULL DEFAULT 'CONTENT',
     "bleedMm" DOUBLE PRECISION NOT NULL DEFAULT 3,
     "safeMm" DOUBLE PRECISION NOT NULL DEFAULT 5,
+    "backgroundColor" TEXT NOT NULL DEFAULT '#FFFFFF',
     "canvasJson" JSONB NOT NULL DEFAULT '{"version":"5.3.0","objects":[]}',
     "canvasSchemaVersion" TEXT NOT NULL DEFAULT '5.3.0',
     "notes" TEXT,
@@ -374,6 +381,7 @@ CREATE TABLE "assets" (
     "height" INTEGER,
     "durationMs" INTEGER,
     "checksum" TEXT,
+    "blurhash" TEXT,
     "alt" TEXT,
     "focalPoint" JSONB,
     "palette" JSONB,
@@ -456,6 +464,9 @@ CREATE TABLE "ai_jobs" (
     "heartbeatAt" TIMESTAMP(3),
     "input" JSONB NOT NULL DEFAULT '{}',
     "output" JSONB,
+    "tokenInput" INTEGER,
+    "tokenOutput" INTEGER,
+    "costUsd" DECIMAL(10,6),
     "error" TEXT,
     "errorCode" TEXT,
     "startedAt" TIMESTAMP(3),
@@ -476,6 +487,9 @@ CREATE TABLE "publications" (
     "status" "PublicationStatus" NOT NULL DEFAULT 'DRAFT',
     "passwordHash" TEXT,
     "customDomain" TEXT,
+    "seoTitle" TEXT,
+    "seoDescription" TEXT,
+    "ogImageAssetId" TEXT,
     "allowDownload" BOOLEAN NOT NULL DEFAULT false,
     "showBranding" BOOLEAN NOT NULL DEFAULT true,
     "readerSettings" JSONB NOT NULL DEFAULT '{}',
@@ -609,6 +623,21 @@ CREATE TABLE "audit_logs" (
     CONSTRAINT "audit_logs_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable
+CREATE TABLE "notifications" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "type" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "body" TEXT,
+    "metadata" JSONB NOT NULL DEFAULT '{}',
+    "read" BOOLEAN NOT NULL DEFAULT false,
+    "readAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "notifications_pkey" PRIMARY KEY ("id")
+);
+
 -- CreateIndex
 CREATE UNIQUE INDEX "users_email_key" ON "users"("email");
 
@@ -641,6 +670,9 @@ CREATE UNIQUE INDEX "verification_tokens_identifier_token_key" ON "verification_
 
 -- CreateIndex
 CREATE UNIQUE INDEX "organizations_slug_key" ON "organizations"("slug");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "organizations_customDomain_key" ON "organizations"("customDomain");
 
 -- CreateIndex
 CREATE INDEX "organizations_ownerId_idx" ON "organizations"("ownerId");
@@ -840,6 +872,9 @@ CREATE INDEX "audit_logs_organizationId_createdAt_idx" ON "audit_logs"("organiza
 -- CreateIndex
 CREATE INDEX "audit_logs_entityType_entityId_createdAt_idx" ON "audit_logs"("entityType", "entityId", "createdAt");
 
+-- CreateIndex
+CREATE INDEX "notifications_userId_read_createdAt_idx" ON "notifications"("userId", "read", "createdAt");
+
 -- AddForeignKey
 ALTER TABLE "accounts" ADD CONSTRAINT "accounts_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -1019,4 +1054,7 @@ ALTER TABLE "audit_logs" ADD CONSTRAINT "audit_logs_organizationId_fkey" FOREIGN
 
 -- AddForeignKey
 ALTER TABLE "audit_logs" ADD CONSTRAINT "audit_logs_actorId_fkey" FOREIGN KEY ("actorId") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "notifications" ADD CONSTRAINT "notifications_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
