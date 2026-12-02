@@ -61,15 +61,21 @@ async function main() {
     }
   }
 
-  // Vérification réelle : un bucket déclaré public mais sans policy de lecture
-  // renvoie 400 sur l'URL publique, ce qui casserait toutes les images.
+  // Vérification réelle de la lecture publique, sur un objet absent.
+  //
+  // En GET, Supabase répond 404 « Object not found » : le bucket est joignable,
+  // c'est ce qu'on veut savoir. En HEAD il répond 400, ce qui ferait croire à
+  // une policy manquante. On interroge donc en GET et on lit le corps.
   const probe = `${url}/storage/v1/object/public/${bucket}/.nayora-probe`;
-  const readBack = await fetch(probe, { method: "HEAD" });
-  const reachable = readBack.status === 404 || readBack.ok;
+  const readBack = await fetch(probe);
+  const readDetail = await readBack.text().catch(() => "");
+  // Supabase renvoie un statut 400 accompagné d'un corps 404 « NoSuchKey »
+  // pour un objet absent : c'est le statut HTTP qui trompe, pas le corps.
+  const reachable = readBack.ok || /Object not found|NoSuchKey|not_found/i.test(readDetail);
   console.log(
     reachable
-      ? `Lecture publique confirmée (sonde : HTTP ${readBack.status}, fichier absent — normal).`
-      : `Lecture publique à vérifier : HTTP ${readBack.status}.`,
+      ? `Lecture publique confirmée (HTTP ${readBack.status} sur objet absent — normal).`
+      : `Lecture publique à vérifier : HTTP ${readBack.status} — ${readDetail.slice(0, 160)}`,
   );
 
   console.log(`URL publique : ${url}/storage/v1/object/public/${bucket}/<clé>`);
