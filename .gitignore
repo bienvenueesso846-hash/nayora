@@ -19,3 +19,6 @@ next-env.d.ts
 .DS_Store
 .vscode/
 .idea/
+
+# Artefacts runtime de la plateforme
+.buyer-execution-hooks/
