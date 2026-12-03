@@ -160,9 +160,10 @@ describe("composeContact", () => {
 describe("blueprintFor", () => {
   const input = { title: "Rapport 2026", geometry: A4, brandName: "Maison Truffaut", pagination: true };
 
-  it("compose cinq pages pour un magazine, couverture en tête", () => {
+  it("compose une édition complète pour un magazine, couverture en tête", () => {
     const pages = blueprintFor("MAGAZINE", input);
-    expect(pages).toHaveLength(5);
+    // Le magazine n'est plus une suite de gabarits : c'est un numéro paginé.
+    expect(pages.length).toBeGreaterThanOrEqual(10);
     expect(pages[0]?.role).toBe("COVER");
     expect(pages.at(-1)?.role).toBe("BACK_COVER");
   });
@@ -185,8 +186,11 @@ describe("blueprintFor", () => {
       accent: "#AA0000",
       muted: "#777777",
     });
-    expect(pages[0]?.backgroundColor).toBe("#FFFFFF");
-    expect(JSON.stringify(pages[0]?.objects)).toContain("#AA0000");
+    // La couverture d'un magazine est imprimée en encre pleine : le fond est
+    // l'encre de la charte, le texte passe en clair. L'intérieur reste sur papier.
+    expect(pages[0]?.backgroundColor).toBe("#101010");
+    expect(pages[2]?.backgroundColor).toBe("#FFFFFF");
+    expect(JSON.stringify(pages)).toContain("#AA0000");
   });
 });
 

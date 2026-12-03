@@ -146,9 +146,9 @@ export function fitFontSize(opts: {
   return Math.max(opts.minimum, Math.min(opts.preferred, fitted));
 }
 
-type SceneObject = Record<string, unknown>;
+export type SceneObject = Record<string, unknown>;
 
-interface TextSpec {
+export interface TextSpec {
   readonly text: string;
   readonly left: number;
   readonly top: number;
@@ -163,7 +163,7 @@ interface TextSpec {
   readonly upper?: boolean;
 }
 
-function textbox(spec: TextSpec): SceneObject {
+export function textbox(spec: TextSpec): SceneObject {
   return {
     type: "textbox",
     version: "5.3.0",
@@ -182,7 +182,7 @@ function textbox(spec: TextSpec): SceneObject {
   };
 }
 
-function rule(opts: {
+export function rule(opts: {
   left: number;
   top: number;
   width: number;
@@ -201,7 +201,7 @@ function rule(opts: {
   };
 }
 
-function frame(opts: {
+export function frame(opts: {
   left: number;
   top: number;
   width: number;

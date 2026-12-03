@@ -12,6 +12,7 @@
  */
 
 import type { ProjectType } from "@prisma/client";
+import { buildIssue } from "@/modules/project/domain/editorial/issue";
 import type { BrandTokens } from "@/modules/brand/domain/brand-tokens";
 import {
   DEFAULT_PALETTE,
@@ -205,11 +206,33 @@ const SEQUENCES: Record<string, readonly BlueprintStep[]> = {
 
 const FALLBACK_SEQUENCE = SEQUENCES.FLYER as readonly BlueprintStep[];
 
+/**
+ * Le magazine n'est pas une suite de gabarits : c'est une édition.
+ *
+ * Les autres types restent sur la séquence courte (affiche, flyer, menu), mais
+ * un magazine passe par le moteur éditorial : sommaire paginé pour de vrai,
+ * colonnes équilibrées, page de données, page de portfolio, entretien et
+ * colophon. C'est la différence entre « cinq pages jolies » et « un numéro ».
+ */
 export function blueprintFor(
   type: ProjectType,
   input: BlueprintInput,
   palette: Palette = DEFAULT_PALETTE,
 ): BlueprintPage[] {
+  if (type === "MAGAZINE") {
+    return buildIssue({
+      title: input.title,
+      geometry: input.geometry,
+      brand: input.brandName,
+      issue: "N° 01",
+      year: String(new Date().getFullYear()),
+      categories: "DESIGN / CULTURE / BUSINESS / ART DE VIVRE",
+      tagline: "Penser le présent. Dessiner demain.",
+      subtitle: "Une édition composée sur grille : hiérarchie constante, sommaire paginé, contrôle typographique.",
+      palette,
+    });
+  }
+
   const sequence = SEQUENCES[type] ?? FALLBACK_SEQUENCE;
 
   return sequence.map((step, index) => ({
