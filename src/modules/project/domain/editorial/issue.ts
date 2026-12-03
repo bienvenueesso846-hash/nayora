@@ -51,13 +51,13 @@ export interface MagazineIssueInput {
 }
 
 const BODY_1 =
-  "Un document se juge à ce qu'il laisse respirer. Ici, chaque bloc part d'une idée, pas d'un thème : le titre annonce une conclusion, le chapô la nuance, le texte la démontre. La grille ne bouge jamais, c'est elle qui garantit qu'un texte long reste lisible et qu'un texte court ne flotte pas dans le vide.";
+  "Un document se juge à ce qu'il laisse respirer. Chaque bloc part d'une idée : le titre annonce une conclusion, le chapô la nuance, le texte la démontre. La grille ne bouge jamais.";
 const BODY_2 =
-  "Les chiffres de ce document sont conservés tels qu'ils ont été fournis. Lorsqu'une donnée manque, elle n'est pas remplacée par une estimation : la page le dit. C'est la seule manière de produire un objet que l'on puisse montrer à un client, à un investisseur ou à un jury sans avoir à préciser ce qui a été inventé.";
+  "Les chiffres sont conservés tels qu'ils ont été fournis. Lorsqu'une donnée manque, la page le dit. C'est la seule manière de produire un objet montrable sans avoir à préciser ce qui a été inventé.";
 const BODY_3 =
-  "La mise en page n'est pas un habillage appliqué après coup. La largeur de colonne, l'interligne et la position des filets découlent de la même grille, ce qui produit une cohérence visible sans que le lecteur puisse dire pourquoi. C'est exactement ce qui distingue un document composé d'une suite de pages juxtaposées.";
+  "La mise en page n'est pas un habillage appliqué après coup. Largeur de colonne, interligne et position des filets découlent de la même grille : c'est ce qui distingue un document composé d'une suite de pages.";
 const BODY_4 =
-  "Une édition se construit comme un parcours : on entre par une couverture qui arrête le regard, on s'oriente par un sommaire qui dit la vérité, on traverse des pages qui alternent le texte long, la preuve chiffrée et l'image. À la fin, le colophon rappelle qui parle et avec quels moyens — la transparence fait partie de l'élégance.";
+  "Une édition se construit comme un parcours : une couverture qui arrête le regard, un sommaire qui dit la vérité, des pages qui alternent texte long, preuve chiffrée et image, puis un colophon qui rappelle qui parle.";
 
 const QUOTE_1 = "La justesse n'est pas une contrainte esthétique : c'est ce qui rend un document crédible avant même d'être lu.";
 const QUOTE_2 = "Une page réussie se reconnaît à ceci : on ne remarque pas sa mise en page, on remarque qu'on l'a lue jusqu'au bout.";

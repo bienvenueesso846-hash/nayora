@@ -73,9 +73,11 @@ export function runningHead(ctx: IssueContext, section: string): SceneObject[] {
       align: "right",
       upper: true,
     }),
+    // Le filet passe SOUS la ligne de repères : la hauteur du texte se mesure,
+    // elle ne se suppose pas (un filet qui touche une capitale la barre).
     rule({
       left: grid.margin,
-      top: line(grid, 1) - Math.round(grid.baseline * 0.35),
+      top: line(grid, 1) + Math.round(grid.baseline * 0.25),
       width: grid.contentWidth,
       height: 2,
       color: ink.muted,
@@ -91,7 +93,7 @@ export function footer(ctx: IssueContext, section: string, pageNumber: number, t
   return [
     rule({
       left: grid.margin,
-      top: top - Math.round(grid.baseline * 0.9),
+      top: top - Math.round(grid.baseline * 1.5),
       width: grid.contentWidth,
       height: 2,
       color: ink.muted,
@@ -137,12 +139,25 @@ export function coverPage(
   const { grid, type, ink } = ctx;
   const objects: SceneObject[] = [];
 
+  // Bande d'encre pleine hauteur sur le bord droit de coupe : elle donne à la
+  // couverture un bord franc, et tout le texte s'arrête avant elle. Un titre qui
+  // chevauche une masse pleine se lit comme un accident, pas comme un effet.
+  const spineWidth = Math.round(grid.width * 0.115);
+  const spineLeft = grid.width - spineWidth;
+  const textRight = spineLeft - grid.gutter;
+  const textWidth = textRight - grid.margin;
+
+  objects.push(
+    rule({ left: spineLeft, top: 0, width: spineWidth, height: grid.height, color: ink.accent }),
+  );
+
+  // Repères de tête : rubriques à gauche, signature à droite.
   objects.push(
     textbox({
       text: input.categories,
       left: grid.margin,
       top: line(grid, 0),
-      width: span(grid, 8),
+      width: Math.min(span(grid, 8), textWidth * 0.6),
       fontSize: type.kicker.size,
       color: ink.muted,
       family: MONO,
@@ -151,9 +166,9 @@ export function coverPage(
     }),
     textbox({
       text: input.tagline,
-      left: columnX(grid, 9),
+      left: textRight - Math.min(span(grid, 3), textWidth * 0.34),
       top: line(grid, 0),
-      width: span(grid, 3),
+      width: Math.min(span(grid, 3), textWidth * 0.34),
       fontSize: type.kicker.size,
       color: ink.muted,
       family: MONO,
@@ -163,41 +178,31 @@ export function coverPage(
     }),
   );
 
-  // Masse géométrique : un bloc plein à droite, et un réseau de filets fins.
-  const blockWidth = Math.round(grid.width * 0.20);
-  objects.push(
-    rule({
-      left: grid.width - grid.margin - blockWidth,
-      top: Math.round(grid.height * 0.16),
-      width: blockWidth,
-      height: Math.round(grid.height * 0.56),
-      color: ink.accent,
-    }),
-  );
+  const titleTop = Math.round(grid.height * 0.46);
+  const railTop = lastLine(grid) - type.folio.size - Math.round(grid.baseline * 2.6);
 
-  for (let index = 0; index < 11; index += 1) {
-    const y = Math.round(grid.height * 0.2) + index * Math.round(grid.height * 0.048);
+  // Échelle de filets : elle occupe le vide au-dessus du titre et s'arrête avant
+  // lui. Des filets qui passent derrière un texte le barrent.
+  const ladderTop = Math.round(grid.height * 0.15);
+  const ladderBottom = titleTop - Math.round(grid.baseline * 2.4);
+  const steps = 6;
+  for (let index = 0; index < steps; index += 1) {
+    const y = ladderTop + Math.round(((ladderBottom - ladderTop) / (steps - 1)) * index);
     objects.push(
       rule({
-        left: grid.margin + Math.round(grid.contentWidth * 0.06) + (index % 2) * Math.round(grid.contentWidth * 0.03),
+        left: grid.margin + (index % 2) * Math.round(grid.baseline * 1.1),
         top: y,
-        width: Math.round(grid.contentWidth * (0.42 - index * 0.012)),
+        width: Math.round(textWidth * (0.42 - index * 0.03)),
         height: 2,
         color: ink.muted,
       }),
     );
   }
 
-  const titleTop = Math.round(grid.height * 0.40);
-  const titleWidth = span(grid, 11);
-  const railTop = lastLine(grid) - type.folio.size - Math.round(grid.baseline * 2.6);
+  const titleWidth = Math.min(span(grid, 8), textWidth);
+  const deckWidth = Math.min(span(grid, 6), textWidth);
 
-  // Le titre de couverture est la seule taille « libre » de l'édition : elle se
-  // réduit jusqu'à ce que le bloc (titre + chapô + filet) tienne au-dessus du
-  // rail de pied. Un titre de quatre lignes ne doit pas pousser la page à la
-  // sortie — constaté sur les titres longs.
-  const deckWidth = span(grid, 7);
-  const deckLayoutPreview = estimateTextLayout({
+  const deckLayout = estimateTextLayout({
     text: input.deck,
     fontSize: type.deck.size,
     width: deckWidth,
@@ -205,9 +210,33 @@ export function coverPage(
     lineHeight: type.deck.lineHeight,
   });
 
+  // Le chapô est ancré au-dessus du rail de pied, pas posé sous le titre. La
+  // seule variable devient donc la taille du titre : elle se réduit jusqu'à
+  // tenir dans l'espace qui reste. Une collision devient impossible, quelle que
+  // soit la longueur du titre et la police réellement installée sur la machine.
+  const deckTop = railTop - deckLayout.height - Math.round(grid.baseline * 0.4);
+
+  // Le titre d'une couverture porte deux informations : la marque et le numéro.
+  // Les composer à la même taille produit un tiret orphelin en début de ligne.
+  // On les sépare explicitement — la marque en grand, le numéro un cran en
+  // dessous — ce qui est la hiérarchie réelle d'une une de magazine.
+  const [wordmark = input.title, ...rest] = input.title.split(" — ");
+  const issueLine = rest.join(" — ");
+  const issueSize = Math.round(type.display.size * 0.40);
+
+  const issueLayout = issueLine
+    ? estimateTextLayout({
+        text: issueLine,
+        fontSize: issueSize,
+        width: titleWidth,
+        fontFamily: SERIF,
+        lineHeight: 1.05,
+      })
+    : { lines: 0, height: 0 };
+
   let displaySize = type.display.size;
   let titleLayout = estimateTextLayout({
-    text: input.title,
+    text: wordmark,
     fontSize: displaySize,
     width: titleWidth,
     fontFamily: SERIF,
@@ -215,13 +244,12 @@ export function coverPage(
   });
 
   while (
-    titleTop + titleLayout.height + Math.round(grid.baseline * 1.4) + deckLayoutPreview.height + Math.round(grid.baseline * 1.2) >
-      railTop &&
+    titleTop + titleLayout.height + issueLayout.height + Math.round(grid.baseline * 1.4) > deckTop &&
     displaySize > grid.width * 0.045
   ) {
     displaySize = Math.round(displaySize * 0.94);
     titleLayout = estimateTextLayout({
-      text: input.title,
+      text: wordmark,
       fontSize: displaySize,
       width: titleWidth,
       fontFamily: SERIF,
@@ -229,9 +257,11 @@ export function coverPage(
     });
   }
 
+  const issueTop = titleTop + titleLayout.height + Math.round(grid.baseline * 0.4);
+
   objects.push(
     textbox({
-      text: input.title,
+      text: wordmark,
       left: grid.margin,
       top: titleTop,
       width: titleWidth,
@@ -242,14 +272,25 @@ export function coverPage(
       lineHeight: type.display.lineHeight,
       charSpacing: type.display.tracking,
     }),
-  );
-
-  const deckTop = titleTop + titleLayout.height + Math.round(grid.baseline * 1.4);
-  objects.push(
+    ...(issueLine
+      ? [
+          textbox({
+            text: issueLine,
+            left: grid.margin,
+            top: issueTop,
+            width: titleWidth,
+            fontSize: issueSize,
+            color: ink.accent,
+            family: SERIF,
+            weight: "normal",
+            lineHeight: 1.05,
+          }),
+        ]
+      : []),
     textbox({
       text: input.deck,
       left: grid.margin,
-      top: deckTop,
+      top: Math.round(deckTop),
       width: deckWidth,
       fontSize: type.deck.size,
       color: ink.muted,
@@ -258,21 +299,19 @@ export function coverPage(
     }),
   );
 
-  const deckLayout = deckLayoutPreview;
-
   objects.push(
     rule({
       left: grid.margin,
-      top: deckTop + deckLayout.height + Math.round(grid.baseline * 1.2),
-      width: grid.contentWidth,
-      height: 2,
-      color: ink.muted,
+      top: Math.round(deckTop + deckLayout.height + grid.baseline * 0.9),
+      width: Math.round(textWidth * 0.24),
+      height: 4,
+      color: ink.accent,
     }),
     textbox({
       text: `${ctx.brand} — ${ctx.issue} · ${ctx.year}`,
       left: grid.margin,
       top: lastLine(grid) - type.folio.size,
-      width: span(grid, 9),
+      width: Math.min(span(grid, 8), textWidth * 0.7),
       fontSize: type.folio.size,
       color: ink.muted,
       family: MONO,
@@ -281,7 +320,7 @@ export function coverPage(
     }),
     textbox({
       text: "01",
-      left: grid.width - grid.margin - span(grid, 2),
+      left: textRight - span(grid, 2),
       top: lastLine(grid) - type.folio.size,
       width: span(grid, 2),
       fontSize: type.folio.size,
@@ -349,29 +388,37 @@ export function contentsPage(
     lineHeight: type.chapter.lineHeight,
   });
 
-  const start = titleTop + titleLayout.height + Math.round(grid.baseline * 1.8);
-  const available = lastLine(grid) - Math.round(grid.baseline * 3.4) - start;
-  const perColumn = Math.ceil(entries.length / 2);
-  // Le pas s'adapte au nombre d'entrées : serré, il tient quinze lignes ; large,
-  // il respire sur six. Ce qui est interdit, c'est de dépasser la page.
-  const step = Math.min(grid.baseline * 4.2, available / Math.max(perColumn, 1));
+  // Une colonne, et un pas calculé pour occuper la page : un sommaire à deux
+  // colonnes laisse la moitié basse vide dès qu'il y a moins de quinze entrées.
+  // La mesure de la colonne de lecture est celle du magazine, pas celle d'un
+  // tableau.
+  const listTop = titleTop + titleLayout.height + Math.round(grid.baseline * 2.2);
+  const listWidth = span(grid, 8);
+  const numberWidth = span(grid, 1);
+  const entryLeft = grid.margin + numberWidth + grid.gutter;
+  const titleWidthEntry = listWidth - numberWidth - grid.gutter;
+  const available = lastLine(grid) - Math.round(grid.baseline * 3.4) - listTop;
+  const step = Math.min(grid.baseline * 8, available / Math.max(entries.length, 1));
 
-  const titleWidthEntry = span(grid, 4) - grid.gutter;
-  const entryLeftOffset = span(grid, 1) + grid.gutter;
+  // Moins d'entrées, plus de corps : c'est ainsi qu'un sommaire respire au lieu
+  // de flotter. Le pas décide de la taille, la taille décide de la densité.
+  const entrySize =
+    step > grid.baseline * 6
+      ? Math.round(type.heading.size * 1.35)
+      : step > grid.baseline * 4.4
+        ? Math.round(type.heading.size * 1.1)
+        : type.heading.size;
 
-  // La densité se décide en mesurant la plus haute entrée possible, pas en
-  // comptant les lignes : un titre sur deux lignes et un chapô sur deux lignes
-  // n'occupent pas la place d'un titre court.
   const tallestTitle = entries.reduce(
     (max, entry) =>
       Math.max(
         max,
         estimateTextLayout({
           text: entry.title,
-          fontSize: type.heading.size,
+          fontSize: entrySize,
           width: titleWidthEntry,
           fontFamily: SERIF,
-          lineHeight: 1.2,
+          lineHeight: 1.18,
         }).height,
       ),
     0,
@@ -390,101 +437,96 @@ export function contentsPage(
       ),
     0,
   );
-  const needed = tallestTitle + Math.round(grid.baseline * 0.35) + tallestDeck + Math.round(grid.baseline * 0.55);
-  const compact = needed > step;
+  const needed = tallestTitle + Math.round(grid.baseline * 0.4) + tallestDeck;
+  const compact = needed + Math.round(grid.baseline * 0.9) > step;
 
-  for (let column = 0; column < 2; column += 1) {
-    const slice = entries.slice(column * perColumn, (column + 1) * perColumn);
-    if (slice.length === 0) continue;
+  let top = listTop;
+  for (const entry of entries) {
+    const titleEntryLayout = estimateTextLayout({
+      text: entry.title,
+      fontSize: entrySize,
+      width: titleWidthEntry,
+      fontFamily: SERIF,
+      lineHeight: 1.18,
+    });
 
-    const left = columnX(grid, column === 0 ? 0 : 6);
-    let top = start;
-
-    for (const entry of slice) {
-      const entryTitleWidth = compact ? span(grid, 3) - grid.gutter : titleWidthEntry;
-      const titleEntryLayout = estimateTextLayout({
+    objects.push(
+      textbox({
+        text: String(entry.number).padStart(2, "0"),
+        left: grid.margin,
+        top,
+        width: numberWidth,
+        fontSize: entrySize,
+        color: ink.accent,
+        family: SERIF,
+        weight: "bold",
+      }),
+      textbox({
         text: entry.title,
-        fontSize: compact ? type.small.size * 1.25 : type.heading.size,
-        width: entryTitleWidth,
-        fontFamily: SERIF,
-        lineHeight: 1.2,
+        left: entryLeft,
+        top,
+        width: titleWidthEntry,
+        fontSize: entrySize,
+        color: ink.ink,
+        family: SERIF,
+        weight: "bold",
+        lineHeight: 1.18,
+      }),
+    );
+
+    let entryHeight = titleEntryLayout.height;
+
+    if (!compact) {
+      const deckText = `${entry.deck}  ·  p. ${String(entry.page).padStart(2, "0")}`;
+      const deckLayout = estimateTextLayout({
+        text: deckText,
+        fontSize: type.small.size,
+        width: titleWidthEntry,
+        fontFamily: SANS,
+        lineHeight: 1.45,
       });
-
       objects.push(
         textbox({
-          text: String(entry.number).padStart(2, "0"),
-          left,
-          top,
-          width: span(grid, 1),
-          fontSize: compact ? type.small.size * 1.25 : type.heading.size,
-          color: ink.accent,
-          family: SERIF,
-          weight: "bold",
-        }),
-        textbox({
-          text: entry.title,
-          left: left + entryLeftOffset,
-          top,
-          width: entryTitleWidth,
-          fontSize: compact ? type.small.size * 1.25 : type.heading.size,
-          color: ink.ink,
-          family: SERIF,
-          weight: "bold",
-          lineHeight: 1.2,
-        }),
-      );
-
-      let entryHeight = titleEntryLayout.height;
-
-      if (!compact) {
-        const deckText = `${entry.deck}  ·  p. ${String(entry.page).padStart(2, "0")}`;
-        const deckLayout = estimateTextLayout({
           text: deckText,
+          left: entryLeft,
+          top: top + titleEntryLayout.height + Math.round(grid.baseline * 0.4),
+          width: titleWidthEntry,
           fontSize: type.small.size,
-          width: entryTitleWidth,
-          fontFamily: SANS,
-          lineHeight: 1.45,
-        });
-        objects.push(
-          textbox({
-            text: deckText,
-            left: left + entryLeftOffset,
-            top: top + titleEntryLayout.height + Math.round(grid.baseline * 0.35),
-            width: entryTitleWidth,
-            fontSize: type.small.size,
-            color: ink.muted,
-            family: SANS,
-            lineHeight: 1.45,
-          }),
-        );
-        entryHeight += Math.round(grid.baseline * 0.35) + deckLayout.height;
-      } else {
-        objects.push(
-          textbox({
-            text: `p. ${String(entry.page).padStart(2, "0")}`,
-            left: left + span(grid, 4),
-            top,
-            width: span(grid, 1),
-            fontSize: type.small.size,
-            color: ink.muted,
-            family: MONO,
-            align: "right",
-          }),
-        );
-      }
-
-      objects.push(
-        rule({
-          left,
-          top: top + entryHeight + Math.round(grid.baseline * 0.55),
-          width: compact ? span(grid, 5) : span(grid, 5),
-          height: 1,
           color: ink.muted,
+          family: SANS,
+          lineHeight: 1.45,
         }),
       );
-
-      top += step;
+      entryHeight += Math.round(grid.baseline * 0.4) + deckLayout.height;
+    } else {
+      objects.push(
+        textbox({
+          text: `p. ${String(entry.page).padStart(2, "0")}`,
+          left: grid.width - grid.margin - numberWidth,
+          top,
+          width: numberWidth,
+          fontSize: type.small.size,
+          color: ink.muted,
+          family: MONO,
+          align: "right",
+        }),
+      );
     }
+
+    // Le filet est calé sur le pas, pas sur la hauteur de l'entrée : c'est ce
+    // qui donne au sommaire son rythme régulier, quel que soit le nombre de
+    // lignes de chaque titre.
+    objects.push(
+      rule({
+        left: grid.margin,
+        top: Math.min(top + step - Math.round(grid.baseline * 0.9), top + entryHeight + Math.round(grid.baseline * 6)),
+        width: listWidth,
+        height: 1,
+        color: ink.muted,
+      }),
+    );
+
+    top += step;
   }
 
   objects.push(...footer(ctx, "Sommaire", pageNumber, total));

@@ -202,11 +202,30 @@ function fitBodySize(
   available: number,
 ): number {
   const nominal = ctx.type.body.size;
-  for (const ratio of [1, 0.97, 0.94, 0.91, 0.88]) {
+  for (const ratio of [1, 0.97, 0.94, 0.91, 0.88, 0.85, 0.82, 0.79, 0.76]) {
     const size = Math.round(nominal * ratio);
     if (columnsHeight(ctx, paragraphs, width, columns, size) <= available) return size;
   }
-  return Math.round(nominal * 0.88);
+  return Math.round(nominal * 0.76);
+}
+
+
+/**
+ * Place une citation entre deux contraintes : elle ne doit pas toucher le texte
+ * qu'elle suit, ni franchir la zone de pied de page. Si l'intervalle est trop
+ * court, on renonce — une citation qui traverse un filet est pire qu'une page
+ * sans citation.
+ */
+function placeQuote(
+  ctx: IssueContext,
+  opts: { quote: string; quoteHeight: number; wanted: number; floor: number; ceiling: number },
+): SceneObject[] | null {
+  if (opts.ceiling < opts.floor) return null;
+  // Ancrée au pied, entre le texte et le folio : c'est là qu'un bandeau de
+  // citation tient son rôle, et cela évite le vide en bas de page quand le
+  // corps est court.
+  const top = Math.max(opts.floor, opts.ceiling);
+  return pullQuote(ctx, opts.quote, Math.round(top)).objects;
 }
 
 /** Bandeau de citation : filet haut, texte serif, filet bas. Il isole, il ne décore pas. */
@@ -275,7 +294,9 @@ export function editoPage(
     ? paragraphLayout(input.quote, type.quote.size, span(grid, 10), SERIF, type.quote.lineHeight).height + grid.baseline * 3.2
     : 0;
 
-  const available = lastLine(grid) - creditZone - bodyTop - quoteHeight;
+  // On réserve aussi l'air entre les colonnes et la citation : sans cela la
+  // citation tient « juste » et le garde-fou la refuse à chaque fois.
+  const available = lastLine(grid) - creditZone - bodyTop - quoteHeight - Math.round(grid.baseline * 1.8);
   const bodySize = fitBodySize(ctx, rest, grid.contentWidth, 2, available);
   objects.push(
     ...balancedColumns(ctx, rest, {
@@ -290,8 +311,14 @@ export function editoPage(
 
   if (input.quote && quoteHeight > 0) {
     const columnHeight = columnsHeight(ctx, rest, grid.contentWidth, 2, bodySize);
-    const quoteTop = bodyTop + columnHeight + Math.round(grid.baseline * 1.4);
-    objects.push(...pullQuote(ctx, input.quote, quoteTop).objects);
+    const quote = placeQuote(ctx, {
+      quote: input.quote,
+      quoteHeight,
+      wanted: bodyTop + columnHeight + Math.round(grid.baseline * 1.4),
+      floor: bodyTop + columnHeight + Math.round(grid.baseline * 0.8),
+      ceiling: lastLine(grid) - creditZone - quoteHeight,
+    });
+    if (quote) objects.push(...quote);
   }
 
   objects.push(...footer(ctx, "Édito", pageNumber, total));
@@ -308,7 +335,7 @@ export function featurePage(
   const head = chapterHead(ctx, input, "Dossier");
   const objects: SceneObject[] = [...head.objects];
 
-  const slotHeight = Math.round(grid.height * 0.24);
+  const slotHeight = Math.round(grid.height * 0.19);
   objects.push(
     ...imageSlot(ctx, {
       left: grid.margin,
@@ -321,7 +348,7 @@ export function featurePage(
   );
 
   const bodyTop = head.next + slotHeight + Math.round(grid.baseline * 2.6);
-  const creditZone = Math.round(grid.baseline * 4.4);
+  const creditZone = Math.round(grid.baseline * 3.4);
   const quoteHeight = input.quote
     ? paragraphLayout(input.quote, type.quote.size, span(grid, 10), SERIF, type.quote.lineHeight).height + grid.baseline * 3.2
     : 0;
@@ -341,17 +368,21 @@ export function featurePage(
 
   if (input.quote && quoteHeight > 0) {
     const columnHeight = columnsHeight(ctx, input.paragraphs, grid.contentWidth, 2, bodySize);
-    const quoteTop = bodyTop + columnHeight + Math.round(grid.baseline * 1.4);
-    if (quoteTop + quoteHeight <= lastLine(grid) - creditZone + grid.baseline) {
-      objects.push(...pullQuote(ctx, input.quote, quoteTop).objects);
-    }
+    const quote = placeQuote(ctx, {
+      quote: input.quote,
+      quoteHeight,
+      wanted: bodyTop + columnHeight + Math.round(grid.baseline * 1.4),
+      floor: bodyTop + columnHeight + Math.round(grid.baseline * 0.8),
+      ceiling: lastLine(grid) - creditZone - quoteHeight,
+    });
+    if (quote) objects.push(...quote);
   }
 
   objects.push(
     textbox({
       text: input.credit,
       left: grid.margin,
-      top: lastLine(grid) - grid.baseline * 2.4,
+      top: lastLine(grid) - grid.baseline * 4.2,
       width: span(grid, 6),
       fontSize: type.folio.size,
       color: ink.muted,
@@ -447,7 +478,7 @@ export function dataPage(
     }
   }
 
-  const chartTop = bandTop + Math.round(grid.baseline * 8);
+  const chartTop = bandTop + Math.round(grid.baseline * 11);
   objects.push(
     rule({ left: grid.margin, top: chartTop - grid.baseline, width: grid.contentWidth, height: 2, color: ink.muted }),
     textbox({
@@ -466,14 +497,30 @@ export function dataPage(
   const labelWidth = span(grid, 3);
   const trackLeft = grid.margin + labelWidth + grid.gutter;
   const trackWidth = grid.contentWidth - labelWidth - grid.gutter;
-  let rowTop = chartTop + Math.round(grid.baseline * 2.4);
+
+  // Le graphique occupe la moitié basse de la page : sa hauteur se déduit de
+  // la place restante, elle n'est pas fixée. Un graphique tassé en haut laisse
+  // une page à moitié vide, ce qui se lit comme un manque de matière.
+  const chartStart = chartTop + Math.round(grid.baseline * 2.6);
+  const chartBottom = lastLine(grid) - Math.round(grid.baseline * 4.6);
+  const rows = Math.max(input.series.length, 1);
+  const pitch = Math.max(grid.baseline * 1.9, (chartBottom - chartStart) / rows);
+  const barHeight = Math.min(Math.round(pitch * 0.46), Math.round(grid.baseline * 2.2));
+
+  let rowTop = chartStart;
 
   for (const point of input.series) {
+    const barTop = Math.round(rowTop + (pitch - barHeight) / 2);
+    const barWidth = Math.max(4, Math.round((point.value / max) * trackWidth * 0.9));
+    // Libellé, barre et valeur partagent le même axe : trois objets posés à des
+    // hauteurs différentes se lisent comme trois informations distinctes.
+    const textTop = Math.round(barTop + (barHeight - type.small.size * 1.15) / 2);
+
     objects.push(
       textbox({
         text: point.label,
         left: grid.margin,
-        top: rowTop,
+        top: textTop,
         width: labelWidth,
         fontSize: type.small.size,
         color: ink.muted,
@@ -482,32 +529,32 @@ export function dataPage(
       }),
       rule({
         left: trackLeft,
-        top: rowTop + Math.round(grid.baseline * 0.35),
-        width: Math.max(4, Math.round((point.value / max) * trackWidth * 0.92)),
-        height: Math.round(grid.baseline * 0.8),
+        top: barTop,
+        width: barWidth,
+        height: barHeight,
         color: ink.accent,
       }),
       textbox({
         text: String(point.value),
         left: Math.min(
-          trackLeft + Math.max(4, Math.round((point.value / max) * trackWidth * 0.92)) + grid.gutter,
+          trackLeft + barWidth + grid.gutter,
           grid.width - grid.margin - span(grid, 1),
         ),
-        top: rowTop,
+        top: textTop,
         width: span(grid, 1),
         fontSize: type.small.size,
         color: ink.ink,
         family: MONO,
       }),
     );
-    rowTop += Math.round(grid.baseline * 1.9);
+    rowTop += pitch;
   }
 
   objects.push(
     textbox({
       text: input.source,
       left: grid.margin,
-      top: lastLine(grid) - grid.baseline * 2.4,
+      top: lastLine(grid) - grid.baseline * 4.2,
       width: span(grid, 8),
       fontSize: type.folio.size,
       color: ink.muted,
@@ -610,7 +657,7 @@ export function interviewPage(
     textbox({
       text: input.signature,
       left: grid.margin,
-      top: lastLine(grid) - grid.baseline * 2.4,
+      top: lastLine(grid) - grid.baseline * 4.2,
       width: span(grid, 6),
       fontSize: type.folio.size,
       color: ink.muted,

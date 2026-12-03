@@ -119,6 +119,31 @@ export function lintPage(page: BuiltPage, index: number, geometry: PageGeometry)
     }
   }
 
+  // 2 bis. Un filet fin ne traverse pas un texte.
+  //
+  // Le défaut le plus visible d'un document généré automatiquement : une règle
+  // décorative posée « derrière » un titre, qui le barre. On ne contrôle que
+  // les traits fins (hauteur < 10 px) : bandeaux et barres de graphique sont
+  // des masses, pas des filets.
+  const hairLines = page.objects
+    .filter((object) => object.type === "rect" && typeof object.height === "number" && object.height < 10)
+    .map((object) => rectBox(object))
+    .filter((box): box is { x1: number; y1: number; x2: number; y2: number } => box !== null);
+
+  for (const box of boxes) {
+    for (const line of hairLines) {
+      if (box.x1 < line.x2 && line.x1 < box.x2 && box.y1 < line.y2 && line.y1 < box.y2) {
+        findings.push({
+          code: "overlap",
+          severity: "error",
+          page: number,
+          message: `Un filet traverse « ${box.label} ».`,
+        });
+        break;
+      }
+    }
+  }
+
   // 3. Marge de sécurité : le texte ne colle jamais au bord.
   for (const box of boxes) {
     if (box.x1 < grid.margin - 4 || box.x2 > grid.width - grid.margin + 4) {

@@ -71,8 +71,8 @@ export function typeScale(widthPx: number): TypeScale {
  * vient se poser dessus. Georgia est plus étroite qu'Inter, Courier est large.
  */
 const GLYPH_EM: Readonly<Record<string, number>> = {
-  Georgia: 0.5,
-  Inter: 0.58,
+  Georgia: 0.66,
+  Inter: 0.60,
   "Courier New": 0.62,
 };
 
@@ -296,13 +296,43 @@ export function composeCover(
 
   const titleTop = Math.round(page.heightPx * 0.46);
   const titleWidth = Math.round(contentWidth * 0.92);
-  const titleLayout = estimateTextLayout({
+  const leadWidth = Math.round(contentWidth * 0.58);
+  const ruleTopForTitle = page.heightPx - scale.margin - scale.lead * 2.4;
+
+  const leadLayoutForTitle = identity.lead
+    ? estimateTextLayout({
+        text: identity.lead,
+        fontSize: scale.lead,
+        width: leadWidth,
+        lineHeight: 1.45,
+      })
+    : { lines: 0, height: 0 };
+
+  // Même logique que la couverture éditoriale : c'est la taille du titre qui
+  // s'adapte, jamais la position du chapô. Un titre long rapetisse au lieu de
+  // venir se poser sur le texte suivant.
+  let displaySize = scale.display;
+  let titleLayout = estimateTextLayout({
     text: identity.title,
-    fontSize: scale.display,
+    fontSize: displaySize,
     width: titleWidth,
     fontFamily: "Georgia",
     lineHeight: 0.98,
   });
+
+  while (
+    titleTop + titleLayout.height + scale.lead * 0.8 + leadLayoutForTitle.height + scale.body > ruleTopForTitle &&
+    displaySize > page.widthPx * 0.04
+  ) {
+    displaySize = Math.round(displaySize * 0.94);
+    titleLayout = estimateTextLayout({
+      text: identity.title,
+      fontSize: displaySize,
+      width: titleWidth,
+      fontFamily: "Georgia",
+      lineHeight: 0.98,
+    });
+  }
 
   objects.push(
     textbox({
@@ -310,7 +340,7 @@ export function composeCover(
       left: scale.margin,
       top: titleTop,
       width: titleWidth,
-      fontSize: scale.display,
+      fontSize: displaySize,
       color: palette.ink,
       weight: "300",
       lineHeight: 0.98,
@@ -319,19 +349,9 @@ export function composeCover(
   );
 
   if (identity.lead) {
-    const leadWidth = Math.round(contentWidth * 0.58);
-    const leadLayout = estimateTextLayout({
-      text: identity.lead,
-      fontSize: scale.lead,
-      width: leadWidth,
-      lineHeight: 1.45,
-    });
-    const ruleTop = page.heightPx - scale.margin - scale.lead * 2.4;
-    // Le chapô suit le titre, mais ne franchit jamais le filet de pied.
-    const leadTop = Math.min(
-      titleTop + titleLayout.height + Math.round(scale.lead * 0.8),
-      ruleTop - leadLayout.height - scale.body,
-    );
+    const leadLayout = leadLayoutForTitle;
+    const ruleTop = ruleTopForTitle;
+    const leadTop = titleTop + titleLayout.height + Math.round(scale.lead * 0.8);
 
     objects.push(
       textbox({
