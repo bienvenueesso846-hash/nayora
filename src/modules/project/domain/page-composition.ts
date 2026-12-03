@@ -72,9 +72,19 @@ export function typeScale(widthPx: number): TypeScale {
  */
 const GLYPH_EM: Readonly<Record<string, number>> = {
   Georgia: 0.5,
-  Inter: 0.52,
-  "Courier New": 0.6,
+  Inter: 0.58,
+  "Courier New": 0.62,
 };
+
+/**
+ * Plancher d'interligne retenu pour le calcul de hauteur.
+ *
+ * Une couverture est composée en interligne 0,98 : c'est beau, mais les glyphes
+ * (ascendantes et descendantes) débordent leur boîte. Constaté en production :
+ * un titre de quatre lignes mordait sur le chapô. On mesure donc avec 1,15
+ * minimum — une hauteur de bloc ne doit jamais être sous-estimée.
+ */
+const MIN_LAYOUT_LINE_HEIGHT = 1.15;
 
 /**
  * Hauteur d'un bloc de texte, calculée par retour à la ligne glouton.
@@ -108,7 +118,10 @@ export function estimateTextLayout(opts: {
     }
   }
 
-  return { lines, height: lines * opts.fontSize * (opts.lineHeight ?? 1.15) };
+  return {
+    lines,
+    height: lines * opts.fontSize * Math.max(opts.lineHeight ?? MIN_LAYOUT_LINE_HEIGHT, MIN_LAYOUT_LINE_HEIGHT),
+  };
 }
 
 type SceneObject = Record<string, unknown>;
@@ -432,6 +445,18 @@ export function composeMetrics(
     }),
   );
 
+  objects.push(
+    textbox({
+      text: "Trois lectures de la période, choisies pour ce qu'elles engagent.",
+      left: scale.margin,
+      top: scale.margin + scale.caption * 9,
+      width: Math.round(contentWidth * 0.52),
+      fontSize: scale.body,
+      color: palette.muted,
+      lineHeight: 1.55,
+    }),
+  );
+
   const columns = Math.max(1, Math.min(metrics.length, 3));
   const columnWidth = contentWidth / columns;
   const bandTop = Math.round(page.heightPx * 0.34);
@@ -543,15 +568,34 @@ export function composeGallery(
   for (let index = 0; index < options.slots; index += 1) {
     const column = index % columns;
     const row = Math.floor(index / columns);
+    const cellLeft = scale.margin + column * (cellWidth + gutter);
+    const cellTop = gridTop + row * (cellHeight + gutter);
+
     objects.push(
       frame({
-        left: scale.margin + column * (cellWidth + gutter),
-        top: gridTop + row * (cellHeight + gutter),
+        left: cellLeft,
+        top: cellTop,
         width: Math.round(cellWidth),
         height: row === rows - 1 && options.slots % columns !== 0 ? Math.round(cellHeight) : cellHeight,
         color: palette.muted,
         strokeWidth: 2,
         fill: palette.paper,
+      }),
+    );
+
+    // Un cadre vide sans repère se lit comme une image qui n'a pas chargé.
+    // Le repère rend l'attente explicite et donne la numérotation au maquettiste.
+    objects.push(
+      textbox({
+        text: `Emplacement ${String(index + 1).padStart(2, "0")}`,
+        left: cellLeft + Math.round(cellWidth * 0.06),
+        top: cellTop + Math.round(cellHeight * 0.06),
+        width: Math.round(cellWidth * 0.8),
+        fontSize: scale.caption,
+        color: palette.muted,
+        family: "Courier New",
+        charSpacing: 180,
+        upper: true,
       }),
     );
   }

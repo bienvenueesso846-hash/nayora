@@ -191,10 +191,16 @@ describe("blueprintFor", () => {
 });
 
 describe("paletteFromBrand", () => {
-  it("utilise la première couleur comme accent et une autre comme encre", () => {
+  it("donne l'encre à la couleur la plus sombre et l'accent à la plus saturée", () => {
     const palette = paletteFromBrand(DEFAULT_BRAND);
-    expect(palette.accent).toBe(DEFAULT_BRAND.palette[0]);
+    expect(palette.ink).toBe("#0C0E13");
+    expect(palette.accent).toBe("#C6A15B");
     expect(palette.ink).not.toBe(palette.accent);
+  });
+
+  it("refuse une charte claire pour l'encre : on ne compose pas un titre illisible", () => {
+    const pale = { ...DEFAULT_BRAND, palette: ["#F5F1E8", "#EFE7D8", "#D9C7A3"] };
+    expect(paletteFromBrand(pale).ink).toBe(DEFAULT_PALETTE.ink);
   });
 
   it("retombe sur la palette par défaut sans brand kit", () => {

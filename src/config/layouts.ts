@@ -57,10 +57,52 @@ const KICKER_BY_TYPE: Record<string, string> = {
  * secondaire reste neutre. Une charte peut être colorée ; une page imprimée
  * doit rester lisible.
  */
+const HEX = /^#?[0-9a-f]{6}$/i;
+
+/** Luminance relative WCAG — sert à décider ce qui écrit et ce qui souligne. */
+function luminance(hex: string): number {
+  const value = Number.parseInt(hex.replace("#", ""), 16);
+  const channels = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map((channel) => {
+    const s = channel / 255;
+    return s <= 0.039_28 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * (channels[0] ?? 0) + 0.7152 * (channels[1] ?? 0) + 0.0722 * (channels[2] ?? 0);
+}
+
+function chroma(hex: string): number {
+  const value = Number.parseInt(hex.replace("#", ""), 16);
+  const r = (value >> 16) & 255;
+  const g = (value >> 8) & 255;
+  const b = value & 255;
+  return Math.max(r, g, b) - Math.min(r, g, b);
+}
+
+/**
+ * Rôle de chaque couleur de la charte.
+ *
+ * On ne suppose pas l'ordre du tableau : une charte réelle arrive tantôt
+ * [encre, accent], tantôt [accent, papier, gris]. Constaté en production, une
+ * charte rangée dans cet ordre rendait le titre or sur papier crème — 2:1 de
+ * contraste, illisible. La règle est donc physique : la couleur la plus sombre
+ * écrit, la plus saturée souligne. Une charte sans couleur assez sombre retombe
+ * sur l'encre de la maison : mieux vaut une page neutre qu'une page illisible.
+ */
 export function paletteFromBrand(brand: BrandTokens | undefined): Palette {
   if (!brand) return DEFAULT_PALETTE;
-  const accent = brand.palette[0] ?? DEFAULT_PALETTE.accent;
-  const ink = brand.palette.find((hex) => hex.toUpperCase() !== accent.toUpperCase()) ?? DEFAULT_PALETTE.ink;
+
+  const colors = brand.palette.filter((hex) => HEX.test(hex));
+  if (colors.length === 0) return DEFAULT_PALETTE;
+
+  const byLuminance = [...colors].sort((a, b) => luminance(a) - luminance(b));
+  const darkest = byLuminance[0] ?? DEFAULT_PALETTE.ink;
+  const ink = luminance(darkest) <= 0.55 ? darkest : DEFAULT_PALETTE.ink;
+
+  const accent =
+    colors
+      .filter((hex) => hex !== darkest)
+      .sort((a, b) => chroma(b) - chroma(a))
+      .find((hex) => luminance(hex) > luminance(ink)) ?? DEFAULT_PALETTE.accent;
+
   return { ink, paper: DEFAULT_PALETTE.paper, accent, muted: DEFAULT_PALETTE.muted };
 }
 

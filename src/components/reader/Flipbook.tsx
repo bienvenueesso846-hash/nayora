@@ -60,8 +60,14 @@ async function renderPageToDataUrl(page: FlipPage): Promise<string> {
       ? (page.scene as Record<string, unknown>)
       : { version: "5.3.0", objects: [] };
 
+  // `loadFromJSON` commence par `clear()`, qui vide la couleur de fond posée
+  // ci-dessus. Sans ce rappel, la page sort en JPEG sur fond transparent :
+  // le décodeur le rend noir et le document devient illisible. Le fond doit
+  // donc être réappliqué APRÈS le chargement du scene graph.
   await new Promise<void>((resolve) => {
-    canvas.loadFromJSON(scene, () => resolve());
+    canvas.loadFromJSON(scene, () => {
+      canvas.setBackgroundColor(page.backgroundColor || "#FFFFFF", () => resolve());
+    });
   });
 
   canvas.setZoom(RENDER_SCALE);
@@ -111,14 +117,20 @@ export function Flipbook({ publicId, pages, title, brand, allowDownload }: Flipb
       const { PageFlip } = await import("page-flip");
       if (disposed || !hostRef.current) return;
 
+      // La hauteur maximale se déduit de la fenêtre : une page A4 plafonnée à
+      // 1080 px dépasse un écran de 1000 px et pousse la navigation sous la
+      // ligne de flottaison. On réserve l'en-tête, le pied et une respiration.
+      const maxHeight = Math.min(1080, Math.max(420, window.innerHeight - 168));
+      const maxWidth = Math.min(760, Math.max(280, Math.floor(window.innerWidth * 0.48)));
+
       const book = new PageFlip(hostRef.current, {
         width: 420,
         height: 594,
         size: "stretch",
         minWidth: 280,
-        maxWidth: 760,
+        maxWidth,
         minHeight: 400,
-        maxHeight: 1080,
+        maxHeight,
         showCover: true,
         usePortrait: true,
         mobileScrollSupport: true,
