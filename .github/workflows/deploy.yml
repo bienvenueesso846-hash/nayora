@@ -1,0 +1,75 @@
+# Déploiement automatique en production.
+#
+# Chaque poussée sur `main` construit, teste, puis déploie sur Vercel.
+# Le déploiement ne part pas si les types ou les tests échouent : une page cassée
+# ne doit jamais atteindre la production parce qu'on a oublié de vérifier.
+#
+# Secrets requis dans le dépôt (Settings → Secrets and variables → Actions) :
+#   VERCEL_TOKEN       jeton d'accès Vercel
+#   VERCEL_ORG_ID      identifiant de l'équipe
+#   VERCEL_PROJECT_ID  identifiant du projet
+
+name: Déploiement production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: production
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Construire, tester, déployer
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Vérifier les types
+        run: npx tsc --noEmit
+
+      - name: Lancer les tests
+        run: npx vitest run
+
+      - name: Installer la CLI Vercel
+        run: npm install --global vercel@latest
+
+      - name: Récupérer la configuration du projet
+        run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Construire
+        run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Déployer
+        id: deploy
+        run: |
+          url=$(vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }})
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Déployé sur $url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Vérifier que le site répond
+        run: |
+          for i in 1 2 3 4 5; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" https://nayora-eight.vercel.app)
+            echo "tentative $i : HTTP $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 10
+          done
+          echo "Le site ne répond pas 200 après le déploiement." >&2
+          exit 1
