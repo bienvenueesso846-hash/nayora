@@ -124,6 +124,28 @@ export function estimateTextLayout(opts: {
   };
 }
 
+/**
+ * Réduit une taille de corps jusqu'à ce que la ligne tienne dans la largeur.
+ *
+ * Constaté en production : « 4,2 M€ » mesuré pour une ligne en sortait sur deux
+ * — les chiffres et le signe euro sont plus larges qu'une lettre moyenne — et le
+ * « M€ » venait recouvrir le libellé posé dessous. On préfère une valeur un peu
+ * plus petite qu'une valeur coupée.
+ */
+export function fitFontSize(opts: {
+  readonly text: string;
+  readonly maxWidth: number;
+  readonly preferred: number;
+  readonly minimum: number;
+  readonly emRatio?: number;
+}): number {
+  const ratio = opts.emRatio ?? 0.64;
+  const needed = opts.text.length * ratio;
+  if (needed <= 0) return opts.preferred;
+  const fitted = Math.floor(opts.maxWidth / needed);
+  return Math.max(opts.minimum, Math.min(opts.preferred, fitted));
+}
+
 type SceneObject = Record<string, unknown>;
 
 interface TextSpec {
@@ -459,7 +481,10 @@ export function composeMetrics(
 
   const columns = Math.max(1, Math.min(metrics.length, 3));
   const columnWidth = contentWidth / columns;
-  const bandTop = Math.round(page.heightPx * 0.34);
+  // Le bandeau s'aligne sur la ligne de titre de la couverture : le lecteur
+  // retrouve le même horizon d'une page à l'autre, ce qui fait la différence
+  // entre un document composé et une suite de pages juxtaposées.
+  const bandTop = Math.round(page.heightPx * 0.46);
 
   metrics.slice(0, 3).forEach((metric, index) => {
     const left = scale.margin + index * columnWidth;
@@ -470,8 +495,13 @@ export function composeMetrics(
       );
     }
 
-    const valueWidth = Math.round(columnWidth * 0.92);
-    const valueSize = Math.round(scale.display * 0.78);
+    const valueWidth = Math.round(columnWidth * 0.94);
+    const valueSize = fitFontSize({
+      text: metric.value,
+      maxWidth: valueWidth,
+      preferred: Math.round(scale.display * 0.78),
+      minimum: Math.round(scale.caption * 1.6),
+    });
     const valueLayout = estimateTextLayout({
       text: metric.value,
       fontSize: valueSize,
@@ -528,6 +558,16 @@ export function composeMetrics(
       );
     }
   });
+
+  objects.push(
+    rule({
+      left: scale.margin,
+      top: Math.round(bandTop + scale.display * 2.05),
+      width: Math.round(contentWidth * 0.16),
+      height: 3,
+      color: palette.accent,
+    }),
+  );
 
   objects.push(folio(identity, scale, page));
   return objects;
@@ -640,7 +680,9 @@ export function composeContact(
     }),
   );
 
-  let cursor = titleTop + contactTitleLayout.height + Math.round(scale.body * 1.6);
+  // Le premier bloc de coordonnées respire : collé au titre, il se lit comme
+  // une continuation du titre au lieu d'une information distincte.
+  let cursor = titleTop + contactTitleLayout.height + Math.round(scale.body * 2.6);
   for (const line of options.lines) {
     const layout = estimateTextLayout({
       text: line,
@@ -659,7 +701,7 @@ export function composeContact(
         lineHeight: 1.6,
       }),
     );
-    cursor += layout.height + Math.round(scale.body * 0.5);
+    cursor += layout.height + Math.round(scale.body * 0.9);
   }
 
   objects.push(brandMark(identity, scale, page.heightPx - scale.margin - scale.caption));
