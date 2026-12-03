@@ -117,7 +117,7 @@ export default function HomePage() {
           transition: opacity .7s cubic-bezier(.22,.61,.36,1), transform .7s cubic-bezier(.22,.61,.36,1); }
         .reveal.is-in { opacity: 1; transform: none; }
 
-        .hero-doc { display: flex; gap: 22px; align-items: flex-end; margin-top: 52px; }
+        .hero-doc { display: flex; gap: 22px; align-items: flex-end; margin-top: 40px; }
         .hero-doc .sheet { position: relative; width: min(62%, 330px); overflow: hidden;
           box-shadow: 0 34px 90px rgba(0,0,0,.6); }
         .hero-doc .sheet img { display: block; width: 100%; height: auto;
@@ -156,8 +156,9 @@ export default function HomePage() {
         .hero { position: relative; background: var(--ink); color: #FBF8F1; overflow: hidden;
           padding: 74px 0 88px; }
         .hero .spine { position: absolute; right: 0; top: 0; width: 26px; height: 100%; background: var(--accent); }
-        .hero h1 { font-family: var(--serif); font-size: clamp(40px, 8.4vw, 86px); line-height: .98;
-          letter-spacing: -2.5px; font-weight: 700; margin: 22px 0 0; max-width: 15ch; }
+        .hero h1 { font-family: var(--serif); font-size: clamp(38px, 7vw, 74px); line-height: .99;
+          letter-spacing: -2.2px; font-weight: 700; margin: 20px 0 0; max-width: 17ch; }
+        .hero-grid { display: grid; gap: 34px; grid-template-columns: 1fr; align-items: center; }
         .hero p.deck { font-family: var(--serif); font-size: clamp(17px, 2.4vw, 23px); line-height: 1.5;
           color: #B9B2A4; margin-top: 22px; max-width: 46ch; }
         .hero .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px; }
@@ -270,23 +271,26 @@ export default function HomePage() {
       <header className="hero">
         <div className="spine" />
         <div className="wrap">
-          <p className="kicker" style={{ color: "#8C877C" }}>
-            Documents professionnels · Afrique de l&apos;Ouest
-          </p>
-          <h1>Votre catalogue prêt ce soir. Pas dans deux semaines.</h1>
-          <p className="deck">
-            Vous décrivez. Le moteur compose. Vous recevez un flyer, un magazine, un catalogue ou une
-            page de vente au niveau d&apos;un studio — sans savoir utiliser un logiciel de design.
-          </p>
-          <div className="cta">
-            <a className="btn btn-primary" href="#plans">
-              Créer mon document
-            </a>
-            <a className="btn btn-ghost" href="#preuves">
-              Voir un document
-            </a>
-          </div>
-          <div className="hero-doc">
+          <div className="hero-grid">
+            <div>
+              <p className="kicker" style={{ color: "#8C877C" }}>
+                Documents professionnels · Afrique de l&apos;Ouest
+              </p>
+              <h1>Votre catalogue prêt ce soir. Pas dans deux semaines.</h1>
+              <p className="deck">
+                Vous décrivez. Le moteur compose. Vous recevez un flyer, un magazine, un catalogue ou une
+                page de vente au niveau d&apos;un studio — sans savoir utiliser un logiciel de design.
+              </p>
+              <div className="cta">
+                <a className="btn btn-primary" href="#plans">
+                  Créer mon document
+                </a>
+                <a className="btn btn-ghost" href="#preuves">
+                  Voir un document
+                </a>
+              </div>
+            </div>
+            <div className="hero-doc">
             <div className="sheet">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/preuves/magazine-720.webp" alt="Couverture du magazine Maison Truffaut" width={720} height={1018} />
@@ -296,6 +300,7 @@ export default function HomePage() {
               <p className="note">
                 <b>Document réel.</b> Composé par le moteur, contrôlé page par page.
               </p>
+            </div>
             </div>
           </div>
         </div>
