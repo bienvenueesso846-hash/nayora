@@ -1,318 +1,473 @@
-import Link from "next/link";
+/**
+ * Page d'accueil — une seule page, longue, qui démontre au lieu de décrire.
+ *
+ * Règle de conception : aucune section ne raconte ce que le produit ferait ;
+ * chaque section montre un document réel. Le visiteur doit pouvoir juger en
+ * trois secondes, sans créer de compte et sans lire un argumentaire.
+ */
 
-const engines = [
-  {
-    index: "01",
-    title: "L'atelier",
-    body: "Un canvas professionnel : pages multiples, guides magnétiques, typographie fine, brand kit verrouillé. Pas de template à déformer — un document à composer.",
-  },
-  {
-    index: "02",
-    title: "Le lecteur",
-    body: "Feuilletage réaliste, mode livre ou mobile. Vidéos, WhatsApp, QR codes intégrés à la page. Et derrière chaque page lue, une mesure.",
-  },
-  {
-    index: "03",
-    title: "Le studio IA",
-    body: "Un rapport de 80 pages entre, un cahier de 6 pages sort. Synthèse structurée, graphiques générés, mise en page au millimètre.",
-  },
+const portrait = [
+  { slug: "magazine", type: "Magazine", metier: "Maison Truffaut", alt: "Couverture de magazine ivoire et or" },
+  { slug: "catalogue", type: "Catalogue", metier: "Boutique", alt: "Couverture de catalogue produits" },
+  { slug: "carte", type: "Menu", metier: "Restaurant", alt: "Couverture de carte de restaurant" },
+  { slug: "flyer", type: "Flyer", metier: "Immobilier", alt: "Flyer immobilier avec visuel et prix" },
+  { slug: "affiche", type: "Affiche", metier: "Événement", alt: "Affiche sombre avec grand titre" },
+  { slug: "rapport", type: "Rapport", metier: "Association", alt: "Rapport avec indicateurs et graphique" },
 ];
 
-const plans = [
-  {
-    name: "Atelier",
-    price: "29",
-    unit: "/ mois",
-    features: ["1 marque", "10 projets actifs", "Export PDF web", "Analytics 30 jours"],
-  },
-  {
-    name: "Studio",
-    price: "89",
-    unit: "/ mois",
-    features: [
-      "3 marques",
-      "Projets illimités",
-      "Export print 300 DPI",
-      "IA documentaire 50 crédits",
-      "Analytics illimités",
-    ],
-    highlighted: true,
-  },
-  {
-    name: "Maison",
-    price: "Sur devis",
-    unit: "",
-    features: ["Marques illimitées", "Domaine personnalisé", "SSO & rôles avancés", "Accompagnement éditorial"],
-  },
+const large = [
+  { slug: "carrousel", type: "Carrousel", metier: "Beauté", alt: "Carrousel de vignettes empilées" },
+  { slug: "pagevente", type: "Page de vente", metier: "Boutique", alt: "Page de vente mobile avec bouton" },
+  { slug: "brochure", type: "Brochure", metier: "Agence", alt: "Brochure en trois volets" },
+  { slug: "bord", type: "Tableau de bord", metier: "Commerce", alt: "Tableau de bord de ventes" },
 ];
 
-export default function LandingPage() {
+const livrables = [
+  ["Flyer", "Offre, lieu, contact. Format A5 ou A4, prêt à imprimer."],
+  ["Affiche", "A3 ou A2. Titre lisible à trois mètres, date et lieu nets."],
+  ["Page de vente", "Bouton fonctionnel, formulaire, lien vers votre site, photos produit."],
+  ["Carrousel", "Six à dix vignettes 4:5, en PNG, en PDF, version animée."],
+  ["Magazine", "Huit à vingt pages : sommaire paginé, colonnes, citations, chiffres."],
+  ["Catalogue", "Grille régulière, référence et prix alignés, fiche produit."],
+  ["Brochure", "Trois volets, contenu découpé par service, ton de votre métier."],
+  ["Menu", "Services numérotés, prix sur une seule colonne, mentions en pied."],
+  ["Rapport", "Texte long découpé, tableaux, graphiques tirés de vos chiffres."],
+  ["Tableau de bord", "Lien partageable : ventes, commandes, panier moyen."],
+];
+
+const planPro = [
+  "2 créations incluses",
+  "Flyer, affiche, menu, page de vente simple",
+  "Magazine ou catalogue jusqu'à 8 pages",
+  "Carrousel en PNG",
+  "Texte jusqu'à 8 000 mots transformé en document",
+  "Export PDF et PNG",
+];
+
+const planBusiness = [
+  "5 créations incluses",
+  "Magazine et catalogue jusqu'à 20 pages",
+  "Carrousel en PNG, en PDF et version animée",
+  "Lien de lecture + QR code",
+  "Word éditable",
+  "Tableau de bord de vente",
+  "Brochure sur mesure par activité",
+  "Texte jusqu'à 24 000 mots, tableaux et graphiques",
+];
+
+const etapes = [
+  ["01", "Vous décrivez", "Le métier, le message, les chiffres. Vous joignez vos photos."],
+  ["02", "Le moteur compose", "Mise en page calculée, texte ajusté, contrôle typographique automatique."],
+  ["03", "Vous voyez l'aperçu", "La première page en clair, le reste filigrané. Rien à payer pour regarder."],
+  ["04", "Vous payez, c'est à vous", "Mobile money. Déblocage immédiat, PDF, lien et QR."],
+];
+
+const metiers = [
+  "Restaurant", "Boutique", "Immobilier", "École", "Association", "Agence",
+];
+
+const objections = [
+  [
+    "Et si le résultat ne me plaît pas ?",
+    "Vous le voyez avant de payer. Si le document débloqué ne correspond pas à l'aperçu, il est refait sans frais.",
+  ],
+  [
+    "Je n'ai pas de carte bancaire.",
+    "Orange Money, MTN, Moov et Wave. Le paiement se confirme sur votre téléphone, sans carte.",
+  ],
+  [
+    "Est-ce que je peux modifier après ?",
+    "Oui. Les retouches du même document sont libres pendant trente jours. Une nouvelle structure compte comme une nouvelle création.",
+  ],
+  [
+    "Ça ressemble à Canva ?",
+    "Non. Vous ne choisissez pas un modèle : vous décrivez un contenu, le moteur compose. Deux clients n'obtiennent jamais la même page.",
+  ],
+];
+
+export default function HomePage() {
   return (
-    <main className="min-h-screen bg-paper-50">
-      <header className="sticky top-0 z-40 border-b border-ink-900/10 bg-paper-50/85 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-          <Link href="/" className="flex items-baseline gap-2">
-            <span className="font-display text-[1.35rem] font-bold tracking-tight text-ink-950">
-              NAYORA
-            </span>
-            <span className="hidden font-mono text-[0.6rem] uppercase tracking-[0.2em] text-ink-500 sm:block">
-              atelier documentaire
-            </span>
-          </Link>
-          <nav className="flex items-center gap-6">
-            <Link href="#moteurs" className="hidden text-body text-ink-600 hover:text-ink-950 sm:block">
-              Moteurs
-            </Link>
-            <Link href="#tarifs" className="hidden text-body text-ink-600 hover:text-ink-950 sm:block">
-              Tarifs
-            </Link>
-            <Link href="/connexion" className="text-body text-ink-600 hover:text-ink-950">
-              Connexion
-            </Link>
-            <Link href="/inscription" className="nayora-button">
-              Ouvrir l'atelier
-            </Link>
-          </nav>
+    <main className="nayora">
+      <style>{`
+        .nayora {
+          --paper: #FCFAF6; --ink: #0C0E13; --accent: #C6A15B; --muted: #6B665C;
+          --line: #E2DDD1; --soft: #F4F0E7;
+          --serif: Georgia, "Times New Roman", serif;
+          --sans: Inter, "Helvetica Neue", Arial, sans-serif;
+          --mono: "Courier New", monospace;
+          background: var(--paper); color: var(--ink);
+          font-family: var(--sans); -webkit-font-smoothing: antialiased;
+        }
+        .nayora * { box-sizing: border-box; }
+        .wrap { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+        .kicker { font-family: var(--mono); font-size: 11px; letter-spacing: 2.6px; text-transform: uppercase; color: var(--muted); }
+        .gold { color: var(--accent); }
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+          padding: 16px 26px; border-radius: 2px; font-size: 15px; text-decoration: none; line-height: 1; }
+        .btn-primary { background: var(--accent); color: var(--ink); font-weight: 600; }
+        .btn-dark { background: var(--ink); color: var(--paper); }
+        .btn-ghost { border: 1px solid rgba(251,248,241,.35); color: #FBF8F1; }
+        .serif { font-family: var(--serif); font-weight: 700; letter-spacing: -1.5px; line-height: 1.02; }
+
+        /* HERO */
+        .hero { position: relative; background: var(--ink); color: #FBF8F1; overflow: hidden;
+          padding: 74px 0 88px; }
+        .hero .spine { position: absolute; right: 0; top: 0; width: 26px; height: 100%; background: var(--accent); }
+        .hero h1 { font-family: var(--serif); font-size: clamp(40px, 8.4vw, 86px); line-height: .98;
+          letter-spacing: -2.5px; font-weight: 700; margin: 22px 0 0; max-width: 15ch; }
+        .hero p.deck { font-family: var(--serif); font-size: clamp(17px, 2.4vw, 23px); line-height: 1.5;
+          color: #B9B2A4; margin-top: 22px; max-width: 46ch; }
+        .hero .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px; }
+        .hero .preuve { margin-top: 56px; display: flex; gap: 26px; align-items: flex-end; }
+        .hero .preuve img { width: 46%; max-width: 300px; border-radius: 2px; box-shadow: 0 30px 70px rgba(0,0,0,.5); }
+        .hero .preuve .note { font-size: 13px; line-height: 1.7; color: #8C877C; max-width: 24ch; padding-bottom: 8px; }
+
+        /* bandeau de faits */
+        .faits { background: var(--soft); border-bottom: 1px solid var(--line); }
+        .faits .wrap { display: grid; gap: 22px; grid-template-columns: 1fr; padding: 30px 20px; }
+        .fait b { display: block; font-family: var(--serif); font-size: 21px; letter-spacing: -.4px; }
+        .fait span { font-size: 14px; color: var(--muted); line-height: 1.6; }
+
+        /* sections */
+        section.bloc { padding: 84px 0; }
+        section.bloc.alt { background: #F7F3EA; }
+        .titre { font-family: var(--serif); font-size: clamp(30px, 5vw, 46px); line-height: 1.06;
+          letter-spacing: -1.2px; font-weight: 700; margin: 16px 0 0; max-width: 20ch; }
+        .sous { font-family: var(--serif); font-size: clamp(16px, 2.1vw, 20px); line-height: 1.6;
+          color: var(--muted); margin-top: 16px; max-width: 52ch; }
+
+        /* duo */
+        .duo { display: grid; gap: 26px; grid-template-columns: 1fr; margin-top: 40px; }
+        .duo figure { margin: 0; }
+        .duo img { width: 100%; display: block; border: 1px solid var(--line); background: var(--paper); }
+        .duo figcaption { margin-top: 12px; font-size: 13px; color: var(--muted); line-height: 1.6; }
+        .duo figcaption b { display: block; font-family: var(--serif); font-size: 17px; color: var(--ink); letter-spacing: -.2px; }
+
+        /* mur */
+        .mur { display: grid; gap: 18px; grid-template-columns: repeat(2, minmax(0,1fr)); margin-top: 40px; }
+        .carte { text-decoration: none; color: inherit; display: block; }
+        .carte .cadre { position: relative; background: var(--paper); border: 1px solid var(--line);
+          overflow: hidden; display: flex; align-items: center; justify-content: center; }
+        .carte.portrait .cadre { aspect-ratio: 3 / 4; padding: 10px; }
+        .carte.large .cadre { aspect-ratio: 4 / 3; padding: 10px; }
+        .carte img { max-width: 100%; max-height: 100%; display: block; box-shadow: 0 10px 26px rgba(12,14,19,.10); }
+        .carte .legende { margin-top: 10px; }
+        .carte .legende b { display: block; font-family: var(--serif); font-size: 16px; letter-spacing: -.2px; }
+        .carte .legende span { font-family: var(--mono); font-size: 10px; letter-spacing: 1.8px;
+          text-transform: uppercase; color: var(--muted); }
+
+        /* livrables */
+        .liste { margin-top: 36px; border-top: 1px solid var(--line); }
+        .liste div { display: grid; grid-template-columns: 1fr; gap: 4px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+        .liste b { font-family: var(--serif); font-size: 19px; letter-spacing: -.3px; }
+        .liste span { font-size: 14px; color: var(--muted); line-height: 1.6; }
+
+        /* plans */
+        .plans { display: grid; gap: 22px; grid-template-columns: 1fr; margin-top: 40px; }
+        .plan { border: 1px solid var(--line); background: #fff; padding: 28px 24px; display: flex; flex-direction: column; }
+        .plan.mis { border-color: var(--ink); box-shadow: 0 20px 50px rgba(12,14,19,.10); }
+        .plan .prix { font-family: var(--serif); font-size: 46px; letter-spacing: -1.5px; margin: 10px 0 2px; }
+        .plan .prix small { font-family: var(--mono); font-size: 11px; letter-spacing: 1.6px; color: var(--muted); }
+        .plan ul { list-style: none; padding: 0; margin: 20px 0 0; }
+        .plan li { font-size: 14px; line-height: 1.5; padding: 9px 0; border-top: 1px solid #F1EDE4; color: #333; }
+        .plan .btn { margin-top: 24px; }
+
+        /* étapes */
+        .etapes { display: grid; gap: 20px; grid-template-columns: 1fr; margin-top: 36px; }
+        .etape { border-top: 2px solid var(--accent); padding-top: 14px; }
+        .etape b { font-family: var(--mono); font-size: 11px; letter-spacing: 2px; color: var(--accent); }
+        .etape h3 { font-family: var(--serif); font-size: 20px; margin: 8px 0 6px; letter-spacing: -.3px; }
+        .etape p { font-size: 14px; color: var(--muted); line-height: 1.6; }
+
+        /* métiers */
+        .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+        .chip { font-family: var(--mono); font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+          border: 1px solid var(--line); padding: 10px 14px; color: var(--muted); }
+
+        /* objections */
+        .faq { margin-top: 32px; border-top: 1px solid var(--line); }
+        .faq details { border-bottom: 1px solid var(--line); padding: 18px 0; }
+        .faq summary { cursor: pointer; font-family: var(--serif); font-size: 18px; letter-spacing: -.3px; }
+        .faq p { font-size: 14px; color: var(--muted); line-height: 1.65; margin-top: 10px; }
+
+        /* pied */
+        footer { background: var(--ink); color: #8C877C; padding: 46px 0 110px; }
+        footer .wrap { display: flex; flex-direction: column; gap: 8px; }
+        footer b { color: #FBF8F1; font-family: var(--serif); font-size: 20px; letter-spacing: -.3px; }
+        footer a { color: var(--accent); text-decoration: none; }
+        footer small { font-size: 12px; line-height: 1.7; }
+
+        /* barre mobile */
+        .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; gap: 10px;
+          padding: 12px 16px; background: rgba(12,14,19,.96); border-top: 1px solid rgba(251,248,241,.12); }
+        .dock .btn { flex: 1; padding: 14px 10px; font-size: 14px; }
+
+        @media (min-width: 760px) {
+          .faits .wrap { grid-template-columns: repeat(3, 1fr); padding: 34px 20px; }
+          .duo { grid-template-columns: 1fr 1fr; gap: 34px; }
+          .mur { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 22px; }
+          .liste div { grid-template-columns: 220px 1fr; gap: 24px; align-items: baseline; }
+          .plans { grid-template-columns: 1fr 1fr; gap: 26px; }
+          .etapes { grid-template-columns: repeat(4, 1fr); }
+          .dock { display: none; }
+          footer { padding-bottom: 46px; }
+          .hero { padding: 96px 0 104px; }
+        }
+        @media (min-width: 1080px) {
+          .mur { grid-template-columns: repeat(4, minmax(0,1fr)); }
+          .hero .preuve img { width: 300px; }
+        }
+      `}</style>
+
+      {/* 1 — ACCROCHE */}
+      <header className="hero">
+        <div className="spine" />
+        <div className="wrap">
+          <p className="kicker" style={{ color: "#8C877C" }}>
+            Documents professionnels · Afrique de l&apos;Ouest
+          </p>
+          <h1>Votre catalogue prêt ce soir. Pas dans deux semaines.</h1>
+          <p className="deck">
+            Vous décrivez. Le moteur compose. Vous recevez un flyer, un magazine, un catalogue ou une
+            page de vente au niveau d&apos;un studio — sans savoir utiliser un logiciel de design.
+          </p>
+          <div className="cta">
+            <a className="btn btn-primary" href="#plans">
+              Créer mon document
+            </a>
+            <a className="btn btn-ghost" href="#preuves">
+              Voir un document
+            </a>
+          </div>
+          <div className="preuve">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/preuves/magazine-720.webp" alt="Couverture du magazine Maison Truffaut" width={720} height={1018} />
+            <p className="note">
+              Document réel, composé par le moteur. Aucune maquette, aucune retouche.
+            </p>
+          </div>
         </div>
       </header>
 
-      <section className="relative overflow-hidden bg-ink-950 text-paper-50">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-[0.07]"
-          style={{
-            backgroundImage:
-              "linear-gradient(to right, #FCFAF6 1px, transparent 1px), linear-gradient(to bottom, #FCFAF6 1px, transparent 1px)",
-            backgroundSize: "56px 56px",
-          }}
-        />
-        <div className="relative mx-auto grid max-w-6xl gap-16 px-6 py-24 lg:grid-cols-[1.15fr_0.85fr] lg:py-32">
-          <div>
-            <p className="nayora-label text-brass-400">Édition · Synthèse · Diffusion</p>
-            <h1 className="mt-6 font-display text-[2.75rem] font-bold leading-[1.05] tracking-tight text-balance sm:text-[3.75rem]">
-              Vos documents méritent
-              <br />
-              mieux qu'un PDF.
-            </h1>
-            <p className="mt-7 max-w-xl text-lead text-paper-200/80 text-pretty">
-              NAYORA transforme un rapport, un menu ou une plaquette en cahier feuilletable :
-              mise en page composée, chiffres mis en scène, lecture mesurée. Le document reste
-              la source de vérité ; le rendu n'est qu'une projection.
-            </p>
-            <div className="mt-10 flex flex-wrap items-center gap-3">
-              <Link href="/inscription" className="nayora-button-brass px-5 py-2.5">
-                Composer mon premier cahier
-              </Link>
-              <Link
-                href="/connexion"
-                className="inline-flex items-center gap-2 rounded border border-paper-50/20 px-5 py-2.5 text-body text-paper-100 transition-colors hover:border-paper-50/40"
-              >
-                J'ai déjà un atelier
-              </Link>
-            </div>
-            <dl className="mt-14 grid max-w-lg grid-cols-3 gap-6 border-t border-paper-50/10 pt-6">
-              {[
-                ["4 à 10", "pages générées"],
-                ["300 DPI", "export print"],
-                ["< 3 s", "feuilletage perçu"],
-              ].map(([value, label]) => (
-                <div key={label}>
-                  <dt className="font-display text-title text-brass-300">{value}</dt>
-                  <dd className="mt-1 font-mono text-[0.65rem] uppercase tracking-[0.12em] text-paper-200/60">
-                    {label}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+      {/* bandeau de faits */}
+      <div className="faits">
+        <div className="wrap">
+          <div className="fait">
+            <b>Aucun texte coupé</b>
+            <span>Le contrôle typographique refuse une page fautive avant qu&apos;elle vous soit livrée.</span>
           </div>
-
-          {/* Maquette de cahier : deux pages, composition réelle, pas une capture. */}
-          <div className="relative hidden items-center justify-center lg:flex">
-            <div className="absolute -inset-6 rounded-[2rem] bg-brass-500/10 blur-2xl" />
-            <div className="relative flex rotate-[-1.5deg] gap-1 shadow-[0_40px_120px_-40px_rgba(0,0,0,0.8)]">
-              <article className="h-[420px] w-[300px] bg-paper-100 p-8">
-                <p className="font-mono text-[0.55rem] uppercase tracking-[0.18em] text-ink-500">
-                  Maison Truffaut
-                </p>
-                <h2 className="mt-6 font-display text-[1.7rem] font-bold leading-tight text-ink-950">
-                  Le goût du temps
-                  <br />
-                  bien investi.
-                </h2>
-                <div className="mt-4 h-px w-10 bg-brass-600" />
-                <p className="mt-6 text-[0.7rem] leading-relaxed text-ink-600">
-                  Rapport d'activité 2026 — synthèse exécutive, indicateurs et perspectives.
-                </p>
-                <div className="mt-10 space-y-4">
-                  {[68, 44, 82].map((width, index) => (
-                    <div key={index}>
-                      <div className="h-1.5 w-full bg-ink-900/5" />
-                      <div className="mt-1 h-1.5 bg-brass-500" style={{ width: `${width}%` }} />
-                    </div>
-                  ))}
-                </div>
-                <p className="absolute bottom-6 font-mono text-[0.55rem] uppercase tracking-[0.16em] text-ink-500">
-                  N° 01 — Couverture
-                </p>
-              </article>
-              <article className="h-[420px] w-[300px] bg-white p-8">
-                <p className="font-mono text-[0.55rem] uppercase tracking-[0.18em] text-ink-500">
-                  Indicateurs
-                </p>
-                <div className="mt-6 grid grid-cols-2 gap-3">
-                  {[
-                    ["+18 %", "marge brute"],
-                    ["2,4 M€", "chiffre d'affaires"],
-                    ["41 j", "délai moyen"],
-                    ["92 %", "rétention"],
-                  ].map(([value, label]) => (
-                    <div key={label} className="bg-paper-100 p-3">
-                      <p className="font-display text-[1.1rem] font-bold text-ink-950">{value}</p>
-                      <p className="mt-1 text-[0.55rem] uppercase tracking-wide text-ink-500">
-                        {label}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-6 space-y-2">
-                  {[92, 74, 58, 40].map((width, index) => (
-                    <div key={index} className="flex items-center gap-2">
-                      <span className="w-8 text-[0.5rem] text-ink-500">0{index + 1}</span>
-                      <div className="h-2 bg-brass-500" style={{ width: `${width}%` }} />
-                    </div>
-                  ))}
-                </div>
-              </article>
-            </div>
+          <div className="fait">
+            <b>Sommaire paginé pour de vrai</b>
+            <span>Les numéros renvoient aux pages réelles, même après l&apos;ajout d&apos;un chapitre.</span>
+          </div>
+          <div className="fait">
+            <b>Prêt à imprimer</b>
+            <span>PDF A4 300 dpi. Lien de lecture et QR code à partir du pack Business.</span>
           </div>
         </div>
-      </section>
+      </div>
 
-      <section id="moteurs" className="mx-auto max-w-6xl px-6 py-24">
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <h2 className="max-w-xl font-display text-[2rem] font-bold leading-tight text-ink-950 text-balance">
-            Trois moteurs, une seule chaîne de fabrication.
-          </h2>
-          <p className="max-w-sm text-body text-ink-600 text-pretty">
-            La plupart des outils s'arrêtent au visuel. NAYORA va jusqu'à la lecture mesurée et à
-            l'impression.
+      {/* 2 — DEUX CLIENTS, DEUX RÉSULTATS */}
+      <section className="bloc">
+        <div className="wrap">
+          <p className="kicker gold">Même moteur, deux métiers</p>
+          <h2 className="titre">Deux clients. Aucune ressemblance.</h2>
+          <p className="sous">
+            Le contenu décide de la structure : le nombre de plats, de produits, de chiffres, de photos.
+            Deux entreprises n&apos;obtiennent donc jamais la même page.
           </p>
-        </div>
-        <div className="mt-14 grid gap-px overflow-hidden rounded-lg border border-ink-900/10 bg-ink-900/10 md:grid-cols-3">
-          {engines.map((engine) => (
-            <article key={engine.index} className="bg-paper-50 p-8 transition-colors hover:bg-white">
-              <span className="font-mono text-micro tracking-[0.16em] text-brass-600">
-                {engine.index}
-              </span>
-              <h3 className="mt-6 font-display text-title font-bold text-ink-950">{engine.title}</h3>
-              <p className="mt-3 text-body leading-relaxed text-ink-600">{engine.body}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="border-y border-ink-900/10 bg-paper-100">
-        <div className="mx-auto grid max-w-6xl gap-12 px-6 py-20 lg:grid-cols-2">
-          <div>
-            <p className="nayora-label">Le détail qui change tout</p>
-            <h2 className="mt-5 font-display text-[1.9rem] font-bold leading-tight text-ink-950 text-balance">
-              Un lien publié ne bouge plus.
-            </h2>
-            <p className="mt-5 max-w-md text-body leading-relaxed text-ink-600">
-              Chaque publication épingle une version immuable du document. Vous continuez à
-              travailler ; vos clients continuent de lire exactement ce que vous leur avez envoyé.
-              Les corrections se diffusent quand vous le décidez.
-            </p>
+          <div className="duo">
+            <figure>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/preuves/carte-720.webp" alt="Carte de restaurant" width={720} height={1018} loading="lazy" />
+              <figcaption>
+                <b>Restaurant — La Carte</b>
+                Services numérotés, prix sur une colonne unique, mentions en pied.
+              </figcaption>
+            </figure>
+            <figure>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/preuves/catalogue-720.webp" alt="Catalogue de boutique" width={720} height={1018} loading="lazy" />
+              <figcaption>
+                <b>Boutique — Catalogue</b>
+                Grille régulière, référence et prix alignés, fiche produit isolée.
+              </figcaption>
+            </figure>
           </div>
-          <ul className="grid gap-4 sm:grid-cols-2">
-            {[
-              ["Versioning immuable", "Chaque envoi est reproductible, à la page près."],
-              ["Analytics de lecture", "Temps par page, taux d'achèvement, clics CTA."],
-              ["QR dynamique", "Un QR imprimé reste valable même si l'URL change."],
-              ["Multi-tenant strict", "Isolation par organisation, roles et audit."],
-            ].map(([title, body]) => (
-              <li key={title} className="nayora-card p-5">
-                <p className="text-body font-semibold text-ink-950">{title}</p>
-                <p className="mt-2 text-caption leading-relaxed text-ink-600">{body}</p>
-              </li>
-            ))}
-          </ul>
         </div>
       </section>
 
-      <section id="tarifs" className="mx-auto max-w-6xl px-6 py-24">
-        <div className="text-center">
-          <p className="nayora-label">Tarifs</p>
-          <h2 className="mt-4 font-display text-[2rem] font-bold text-ink-950">
-            Un atelier, pas un abonnement de plus.
-          </h2>
+      {/* 3 — MUR DE PREUVES */}
+      <section className="bloc alt" id="preuves">
+        <div className="wrap">
+          <p className="kicker gold">Dix types de documents</p>
+          <h2 className="titre">Regardez avant de payer.</h2>
+          <p className="sous">
+            Chaque exemple est un document complet, pas une image d&apos;illustration. Le type et le
+            métier sont indiqués sous chaque vignette.
+          </p>
+
+          <div className="mur">
+            {portrait.map((item) => (
+              <a className="carte portrait" href={`/preuves/${item.slug}-720.webp`} key={item.slug}>
+                <div className="cadre">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/preuves/${item.slug}-720.webp`} alt={item.alt} width={720} height={1018} loading="lazy" />
+                </div>
+                <div className="legende">
+                  <b>{item.type}</b>
+                  <span>{item.metier}</span>
+                </div>
+              </a>
+            ))}
+            {large.map((item) => (
+              <a className="carte large" href={`/preuves/${item.slug}-720.webp`} key={item.slug}>
+                <div className="cadre">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/preuves/${item.slug}-720.webp`} alt={item.alt} width={720} height={900} loading="lazy" />
+                </div>
+                <div className="legende">
+                  <b>{item.type}</b>
+                  <span>{item.metier}</span>
+                </div>
+              </a>
+            ))}
+          </div>
         </div>
-        <div className="mt-14 grid gap-5 md:grid-cols-3">
-          {plans.map((plan) => (
-            <article
-              key={plan.name}
-              className={
-                plan.highlighted
-                  ? "relative rounded-lg bg-ink-950 p-8 text-paper-50 shadow-canvas"
-                  : "nayora-card p-8"
-              }
-            >
-              {plan.highlighted ? (
-                <span className="absolute right-6 top-6 rounded-full bg-brass-500 px-2 py-0.5 font-mono text-[0.55rem] uppercase tracking-[0.12em] text-ink-950">
-                  Recommandé
-                </span>
-              ) : null}
-              <h3 className={plan.highlighted ? "font-display text-title text-paper-50" : "font-display text-title text-ink-950"}>
-                {plan.name}
-              </h3>
-              <p className="mt-4 flex items-baseline gap-1">
-                <span className={plan.highlighted ? "font-display text-[2rem] font-bold text-brass-300" : "font-display text-[2rem] font-bold text-ink-950"}>
-                  {plan.price === "Sur devis" ? plan.price : `${plan.price} €`}
-                </span>
-                <span className="text-caption text-ink-500">{plan.unit}</span>
+      </section>
+
+      {/* 4 — CE QUE JE PEUX CRÉER */}
+      <section className="bloc">
+        <div className="wrap">
+          <p className="kicker gold">Tout ce que vous pouvez demander</p>
+          <h2 className="titre">Dix livrables, un seul formulaire.</h2>
+          <div className="liste">
+            {livrables.map(([titre, texte]) => (
+              <div key={titre}>
+                <b>{titre}</b>
+                <span>{texte}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 5 — PLANS */}
+      <section className="bloc alt" id="plans">
+        <div className="wrap">
+          <p className="kicker gold">Paiement unique</p>
+          <h2 className="titre">Deux packs. Pas d&apos;abonnement.</h2>
+          <p className="sous">
+            Vous payez une fois, vous recevez vos documents. Pas de prélèvement, pas de date à retenir.
+          </p>
+          <div className="plans">
+            <div className="plan">
+              <p className="kicker">Pack Pro</p>
+              <p className="prix">
+                2 500 <small>FCFA</small>
               </p>
-              <ul className="mt-7 space-y-3">
-                {plan.features.map((feature) => (
-                  <li
-                    key={feature}
-                    className={
-                      plan.highlighted
-                        ? "flex gap-2 text-body text-paper-200/85"
-                        : "flex gap-2 text-body text-ink-600"
-                    }
-                  >
-                    <span className="text-brass-500">—</span>
-                    {feature}
-                  </li>
+              <p style={{ fontSize: 13, color: "var(--muted)" }}>Pour un besoin ponctuel</p>
+              <ul>
+                {planPro.map((ligne) => (
+                  <li key={ligne}>{ligne}</li>
                 ))}
               </ul>
-              <Link
-                href="/inscription"
-                className={plan.highlighted ? "nayora-button-brass mt-8 w-full" : "nayora-button-ghost mt-8 w-full"}
-              >
-                Commencer
-              </Link>
-            </article>
-          ))}
+              <a className="btn btn-dark" href="#preuves">
+                Choisir Pro
+              </a>
+            </div>
+            <div className="plan mis">
+              <p className="kicker gold">Pack Business</p>
+              <p className="prix">
+                5 000 <small>FCFA</small>
+              </p>
+              <p style={{ fontSize: 13, color: "var(--muted)" }}>Pour vendre et diffuser</p>
+              <ul>
+                {planBusiness.map((ligne) => (
+                  <li key={ligne}>{ligne}</li>
+                ))}
+              </ul>
+              <a className="btn btn-primary" href="#preuves">
+                Choisir Business
+              </a>
+            </div>
+          </div>
         </div>
       </section>
 
-      <footer className="border-t border-ink-900/10 bg-paper-100">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-10 sm:flex-row sm:items-center sm:justify-between">
-          <p className="font-display text-title font-bold text-ink-950">NAYORA</p>
-          <p className="text-caption text-ink-500">
-            © {new Date().getFullYear()} NAYORA — Atelier documentaire. Tous droits réservés.
-          </p>
-          <div className="flex gap-5 text-caption text-ink-500">
-            <Link href="/connexion" className="hover:text-ink-900">
-              Connexion
-            </Link>
-            <Link href="/inscription" className="hover:text-ink-900">
-              Créer un compte
-            </Link>
+      {/* 6 — COMMENT ÇA MARCHE */}
+      <section className="bloc">
+        <div className="wrap">
+          <p className="kicker gold">Quatre étapes</p>
+          <h2 className="titre">Du contenu au document.</h2>
+          <div className="etapes">
+            {etapes.map(([num, titre, texte]) => (
+              <div className="etape" key={num}>
+                <b>{num}</b>
+                <h3>{titre}</h3>
+                <p>{texte}</p>
+              </div>
+            ))}
           </div>
         </div>
+      </section>
+
+      {/* 7 — MÉTIERS */}
+      <section className="bloc alt">
+        <div className="wrap">
+          <p className="kicker gold">Fait pour votre activité</p>
+          <h2 className="titre">Six métiers, six grammaires.</h2>
+          <p className="sous">
+            Un menu ne se compose pas comme un catalogue. Le moteur connaît les règles de chaque métier.
+          </p>
+          <div className="chips">
+            {metiers.map((metier) => (
+              <span className="chip" key={metier}>
+                {metier}
+              </span>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 8 — OBJECTIONS */}
+      <section className="bloc">
+        <div className="wrap">
+          <p className="kicker gold">Questions fréquentes</p>
+          <h2 className="titre">Ce que vous vous demandez.</h2>
+          <div className="faq">
+            {objections.map(([question, reponse]) => (
+              <details key={question}>
+                <summary>{question}</summary>
+                <p>{reponse}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <div className="wrap">
+          <b>NAYORA</b>
+          <small>
+            Documents professionnels composés automatiquement. Paiement par mobile money.
+          </small>
+          <small>
+            WhatsApp <a href="https://wa.me/2250000000000">07 00 00 00 00</a> · Abidjan, Côte d&apos;Ivoire
+          </small>
+          <small>Mentions légales · Conditions générales · Confidentialité</small>
+        </div>
       </footer>
+
+      {/* barre d'action mobile */}
+      <div className="dock">
+        <a className="btn btn-ghost" href="#preuves">
+          Voir un exemple
+        </a>
+        <a className="btn btn-primary" href="#plans">
+          Créer — 2 500 FCFA
+        </a>
+      </div>
     </main>
   );
 }

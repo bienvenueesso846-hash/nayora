@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Planche de preuves — NAYORA</title>
+<style>
+  :root {
+    --paper: #FCFAF6;
+    --ink: #0C0E13;
+    --accent: #C6A15B;
+    --muted: #6B665C;
+    --line: #D8D3C7;
+    --serif: "DejaVu Serif", Georgia, serif;
+    --sans: "DejaVu Sans", Inter, sans-serif;
+    --mono: "DejaVu Sans Mono", "Courier New", monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #EFEBE3; font-family: var(--sans); }
+  .doc { position: relative; overflow: hidden; background: var(--paper); color: var(--ink); }
+  .kicker { font-family: var(--mono); font-size: 11px; letter-spacing: 2.6px; text-transform: uppercase; color: var(--muted); }
+  .gold { color: var(--accent); }
+  .rule { position: absolute; background: var(--line); }
+  .hair { position: absolute; background: var(--accent); }
+  .folio { position: absolute; font-family: var(--mono); font-size: 10px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
+
+  /* ---------- 1. AFFICHE ---------- */
+  #affiche { width: 1000px; height: 1414px; background: var(--ink); color: #FBF8F1; }
+  #affiche .spine { position: absolute; right: 0; top: 0; width: 112px; height: 100%; background: var(--accent); }
+  #affiche .top { position: absolute; top: 84px; left: 84px; right: 140px; }
+  #affiche .ladder div { position: absolute; height: 2px; background: #4A4740; }
+  #affiche h1 {
+    position: absolute; left: 84px; top: 470px; right: 140px;
+    font-family: var(--serif); font-size: 132px; line-height: 0.94; font-weight: bold; letter-spacing: -4px;
+  }
+  #affiche .date { position: absolute; left: 84px; top: 880px; font-family: var(--serif); font-size: 44px; color: var(--accent); }
+  #affiche .lieu { position: absolute; left: 84px; top: 950px; right: 200px; font-size: 19px; line-height: 1.6; color: #B9B2A4; }
+  #affiche .pied { position: absolute; left: 84px; bottom: 84px; right: 140px; display: flex; justify-content: space-between; }
+  #affiche .pied span { font-family: var(--mono); font-size: 11px; letter-spacing: 2.4px; color: #8C877C; text-transform: uppercase; }
+
+  /* ---------- 2. FLYER ---------- */
+  #flyer { width: 1000px; height: 1414px; }
+  #flyer .marge { position: absolute; inset: 78px; }
+  #flyer h2 { font-family: var(--serif); font-size: 74px; line-height: 1.02; font-weight: bold; letter-spacing: -2px; margin-top: 26px; }
+  #flyer .deck { font-family: var(--serif); font-size: 24px; line-height: 1.5; color: var(--muted); margin-top: 18px; max-width: 620px; }
+  #flyer .cadre { position: absolute; left: 78px; right: 78px; top: 470px; height: 520px; border: 1px solid var(--line); }
+  #flyer .cadre .tag { position: absolute; top: 12px; left: 16px; }
+  #flyer .specs { position: absolute; left: 78px; right: 78px; top: 1030px; display: flex; gap: 48px; }
+  #flyer .spec b { display: block; font-family: var(--serif); font-size: 40px; font-weight: normal; }
+  #flyer .spec span { font-family: var(--mono); font-size: 10px; letter-spacing: 2.2px; color: var(--muted); text-transform: uppercase; }
+  #flyer .prix { position: absolute; left: 78px; bottom: 150px; font-family: var(--serif); font-size: 62px; font-weight: bold; }
+  #flyer .contact { position: absolute; right: 78px; bottom: 160px; text-align: right; font-size: 17px; line-height: 1.7; color: var(--muted); }
+  #flyer .bord { position: absolute; left: 78px; right: 78px; bottom: 120px; height: 3px; background: var(--accent); }
+
+  /* ---------- 3. BROCHURE ---------- */
+  #brochure { width: 1414px; height: 1000px; display: flex; }
+  #brochure .panneau { flex: 1; position: relative; padding: 70px 54px; }
+  #brochure .panneau + .panneau { border-left: 1px solid var(--line); }
+  #brochure h3 { font-family: var(--serif); font-size: 46px; line-height: 1.06; font-weight: bold; letter-spacing: -1px; margin-top: 20px; }
+  #brochure .deck { font-family: var(--serif); font-size: 19px; line-height: 1.55; color: var(--muted); margin-top: 20px; }
+  #brochure ol { list-style: none; margin-top: 26px; }
+  #brochure li { padding: 18px 0; border-bottom: 1px solid var(--line); }
+  #brochure li b { display: block; font-family: var(--serif); font-size: 22px; font-weight: bold; }
+  #brochure li span { font-size: 14px; color: var(--muted); line-height: 1.5; display: block; margin-top: 4px; }
+  #brochure .fin { position: absolute; left: 54px; right: 54px; bottom: 70px; font-size: 15px; color: var(--muted); line-height: 1.8; }
+  #brochure .spine { position: absolute; right: 0; top: 0; width: 54px; height: 100%; background: var(--accent); }
+
+  /* ---------- 4. RAPPORT ---------- */
+  #rapport { width: 1000px; height: 1414px; padding: 78px; }
+  #rapport .tete { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+  #rapport h2 { font-family: var(--serif); font-size: 58px; line-height: 1.04; font-weight: bold; letter-spacing: -1.5px; margin-top: 34px; max-width: 720px; }
+  #rapport .deck { font-family: var(--serif); font-size: 21px; line-height: 1.55; color: var(--muted); margin-top: 16px; max-width: 680px; }
+  #rapport .kpis { display: flex; gap: 34px; margin-top: 46px; }
+  #rapport .kpi b { display: block; font-family: var(--serif); font-size: 62px; font-weight: bold; letter-spacing: -2px; }
+  #rapport .kpi span { font-family: var(--mono); font-size: 10px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
+  #rapport .kpi i { font-style: normal; font-size: 13px; color: var(--accent); display: block; margin-top: 4px; }
+  #rapport .chart { margin-top: 54px; border-top: 1px solid var(--line); padding-top: 16px; }
+  #rapport .chart h4 { font-family: var(--serif); font-size: 22px; font-weight: bold; margin-bottom: 18px; }
+  #rapport .barres { display: flex; align-items: flex-end; gap: 18px; height: 210px; }
+  #rapport .barres div { flex: 1; background: var(--accent); }
+  #rapport .legende { display: flex; gap: 18px; margin-top: 10px; }
+  #rapport .legende span { flex: 1; font-family: var(--mono); font-size: 10px; color: var(--muted); text-align: center; }
+  #rapport .pied { position: absolute; left: 78px; right: 78px; bottom: 60px; display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 12px; }
+
+  /* ---------- 5. CARROUSEL ---------- */
+  #carrousel { width: 1000px; height: 1250px; background: #F6F2E9; display: flex; align-items: center; justify-content: center; }
+  #carrousel .pile { position: relative; width: 560px; height: 700px; }
+  #carrousel .slide { position: absolute; width: 460px; height: 575px; border-radius: 4px; overflow: hidden; }
+  #carrousel .s3 { left: 130px; top: 60px; background: #E6DFD0; box-shadow: 0 18px 40px rgba(12,14,19,.10); }
+  #carrousel .s2 { left: 65px; top: 30px; background: #EFE7D8; box-shadow: 0 18px 40px rgba(12,14,19,.12); }
+  #carrousel .s1 { left: 0; top: 0; background: var(--ink); color: #FBF8F1; box-shadow: 0 26px 60px rgba(12,14,19,.28); }
+  #carrousel .s1 .inner { padding: 34px 30px; height: 100%; position: relative; }
+  #carrousel .s1 h4 { font-family: var(--serif); font-size: 40px; line-height: 1.05; font-weight: bold; margin-top: 14px; letter-spacing: -1px; }
+  #carrousel .s1 p { font-size: 14px; line-height: 1.6; color: #B9B2A4; margin-top: 16px; }
+  #carrousel .s1 .pastille { position: absolute; right: 28px; bottom: 30px; width: 74px; height: 74px; border-radius: 50%; background: var(--accent); }
+  #carrousel .s1 .index { position: absolute; left: 30px; bottom: 30px; }
+  #carrousel .points { position: absolute; right: 24px; top: 24px; width: 96px; height: 96px;
+    background-image: radial-gradient(var(--accent) 2px, transparent 2px); background-size: 16px 16px; opacity: .85; }
+
+  /* ---------- 6. PAGE DE VENTE ---------- */
+  #pagevente { width: 1000px; height: 1250px; background: #EFEBE3; display: flex; align-items: center; justify-content: center; gap: 40px; }
+  #pagevente .tel { width: 360px; height: 720px; background: #fff; border-radius: 26px; box-shadow: 0 30px 70px rgba(12,14,19,.22); overflow: hidden; position: relative; }
+  #pagevente .barre { height: 34px; background: #F2EFE8; display: flex; align-items: center; padding: 0 14px; }
+  #pagevente .barre span { font-family: var(--mono); font-size: 9px; color: var(--muted); }
+  #pagevente .visuel { height: 250px; background: linear-gradient(135deg, #E4DAC6, #CFC2A6); position: relative; }
+  #pagevente .visuel .tag { position: absolute; left: 14px; top: 14px; }
+  #pagevente .corps { padding: 20px 22px; }
+  #pagevente .corps h4 { font-family: var(--serif); font-size: 27px; line-height: 1.1; font-weight: bold; }
+  #pagevente .corps .prix { font-family: var(--serif); font-size: 30px; margin-top: 10px; }
+  #pagevente .corps .prix small { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 1.5px; }
+  #pagevente .cta { margin: 16px 22px 0; background: var(--ink); color: #FBF8F1; text-align: center; padding: 14px; border-radius: 3px; font-size: 14px; letter-spacing: .3px; }
+  #pagevente .champ { margin: 10px 22px 0; border: 1px solid var(--line); padding: 12px; font-size: 12px; color: var(--muted); border-radius: 3px; }
+  #pagevente .liste { margin: 16px 22px 0; }
+  #pagevente .liste div { display: flex; gap: 8px; font-size: 11.5px; color: var(--muted); padding: 5px 0; }
+  #pagevente .liste b { color: var(--accent); }
+  #pagevente .note { position: absolute; right: 24px; bottom: 24px; width: 250px; }
+  #pagevente .note p { font-size: 13px; line-height: 1.7; color: var(--muted); margin-top: 6px; }
+
+  /* ---------- 7. TABLEAU DE BORD ---------- */
+  #bord { width: 1440px; height: 980px; background: #F4F1E9; }
+  #bord .fenetre { position: absolute; inset: 40px; background: #fff; border-radius: 8px; box-shadow: 0 24px 60px rgba(12,14,19,.16); overflow: hidden; }
+  #bord .entete { height: 58px; border-bottom: 1px solid #EDE9DF; display: flex; align-items: center; padding: 0 24px; justify-content: space-between; }
+  #bord .entete h4 { font-family: var(--serif); font-size: 20px; font-weight: bold; }
+  #bord .pastille-lien { background: #F2EADA; color: #8A6E2F; font-family: var(--mono); font-size: 10px; letter-spacing: 1.6px; padding: 6px 10px; border-radius: 999px; text-transform: uppercase; }
+  #bord .grille { display: flex; gap: 18px; padding: 24px; }
+  #bord .carte { flex: 1; border: 1px solid #EDE9DF; border-radius: 6px; padding: 16px 18px; }
+  #bord .carte span { font-family: var(--mono); font-size: 9.5px; letter-spacing: 1.8px; color: var(--muted); text-transform: uppercase; }
+  #bord .carte b { display: block; font-family: var(--serif); font-size: 34px; font-weight: bold; margin-top: 8px; }
+  #bord .carte i { font-style: normal; font-size: 12px; color: #2F6F4E; }
+  #bord .courbe { margin: 0 24px; border: 1px solid #EDE9DF; border-radius: 6px; padding: 18px; }
+  #bord .courbe h5 { font-family: var(--serif); font-size: 16px; font-weight: bold; margin-bottom: 10px; }
+  #bord table { width: calc(100% - 48px); margin: 18px 24px; border-collapse: collapse; font-size: 13px; }
+  #bord th { text-align: left; font-family: var(--mono); font-size: 9.5px; letter-spacing: 1.6px; color: var(--muted); text-transform: uppercase; padding: 8px 0; border-bottom: 1px solid #EDE9DF; }
+  #bord td { padding: 10px 0; border-bottom: 1px solid #F4F1E9; color: #333; }
+  #bord td:last-child, #bord th:last-child { text-align: right; }
+</style>
+</head>
+<body>
+
+<!-- 1. AFFICHE -->
+<section class="doc" id="affiche">
+  <div class="spine"></div>
+  <div class="top">
+    <div class="kicker" style="color:#8C877C">ÉVÉNEMENT · ABIDJAN</div>
+  </div>
+  <div class="ladder">
+    <div style="left:84px; top:200px; width:430px"></div>
+    <div style="left:100px; top:290px; width:380px"></div>
+    <div style="left:84px; top:380px; width:330px"></div>
+  </div>
+  <h1>Festival<br>Créatif<br>2026</h1>
+  <div class="date">Samedi 12 avril</div>
+  <div class="lieu">Palais de la culture, Abidjan<br>Entrée libre sur inscription — 14 h à 22 h</div>
+  <div class="pied"><span>Maison Truffaut</span><span>Affiche A2</span></div>
+</section>
+
+<!-- 2. FLYER -->
+<section class="doc" id="flyer">
+  <div class="marge">
+    <div class="kicker">À VENDRE · COCODY</div>
+    <h2>Résidence<br>Les Alizés</h2>
+    <p class="deck">Douze appartements traversants, livraison décembre 2026.</p>
+  </div>
+  <div class="cadre"><div class="tag kicker">Visuel 01 — façade</div></div>
+  <div class="specs">
+    <div class="spec"><b>3</b><span>pièces</span></div>
+    <div class="spec"><b>86 m²</b><span>surface</span></div>
+    <div class="spec"><b>2</b><span>parkings</span></div>
+  </div>
+  <div class="prix">28 500 000 FCFA</div>
+  <div class="contact">Agence Kora<br>07 00 00 00 00<br>kora.ci</div>
+  <div class="bord"></div>
+  <div class="folio" style="left:78px; bottom:84px">Flyer A5</div>
+</section>
+
+<!-- 3. BROCHURE -->
+<section class="doc" id="brochure">
+  <div class="panneau">
+    <div class="kicker gold">AGENCE · CONSEIL</div>
+    <h3>Kora<br>Studio</h3>
+    <p class="deck">Nous construisons la présence numérique des commerces d'Abidjan.</p>
+  </div>
+  <div class="panneau">
+    <div class="kicker">CE QUE NOUS FAISONS</div>
+    <ol>
+      <li><b>Identité</b><span>Nom, marque, papeterie.</span></li>
+      <li><b>Boutique</b><span>Catalogue et page de vente.</span></li>
+      <li><b>Diffusion</b><span>Réseaux, WhatsApp, impression.</span></li>
+    </ol>
+  </div>
+  <div class="panneau">
+    <div class="kicker">PRENDRE CONTACT</div>
+    <h3 style="font-size:34px">Parlons de<br>votre projet</h3>
+    <p class="deck">Un échange de vingt minutes suffit pour cadrer le besoin et le budget.</p>
+    <div class="fin">07 00 00 00 00<br>bonjour@kora.studio<br>Abidjan, Plateau</div>
+  </div>
+  <div class="spine"></div>
+</section>
+
+<!-- 4. RAPPORT -->
+<section class="doc" id="rapport">
+  <div class="tete">
+    <div class="kicker">Sahel Vert</div>
+    <div class="kicker">Rapport d'activité</div>
+  </div>
+  <h2>Ce que la saison a changé</h2>
+  <p class="deck">Trois programmes, quatre-vingt villages, un seul indicateur qui compte : l'eau disponible en fin de saison sèche.</p>
+  <div class="kpis">
+    <div class="kpi"><b>42</b><span>forages</span><i>+18 %</i></div>
+    <div class="kpi"><b>87 %</b><span>couverture</span><i>+9 pts</i></div>
+    <div class="kpi"><b>1 240</b><span>bénéficiaires</span><i>+212</i></div>
+  </div>
+  <div class="chart">
+    <h4>Forages réalisés par trimestre</h4>
+    <div class="barres">
+      <div style="height:38%"></div><div style="height:52%"></div><div style="height:47%"></div>
+      <div style="height:71%"></div><div style="height:66%"></div><div style="height:92%"></div>
+    </div>
+    <div class="legende"><span>T1</span><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span></div>
+  </div>
+  <div class="pied"><div class="kicker">Source : données de terrain</div><div class="kicker">04 / 12</div></div>
+</section>
+
+<!-- 5. CARROUSEL -->
+<section class="doc" id="carrousel">
+  <div class="pile">
+    <div class="slide s3"></div>
+    <div class="slide s2"></div>
+    <div class="slide s1">
+      <div class="inner">
+        <div class="kicker" style="color:#8C877C">KARITÉ PUR</div>
+        <div class="points"></div>
+        <h4>La peau<br>nourrie,<br>sans briller.</h4>
+        <p>Beurre de karité non raffiné, pressé à froid. Une matière première, aucun additif.</p>
+        <div class="pastille"></div>
+        <div class="index kicker" style="color:#8C877C">01 / 06</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. PAGE DE VENTE -->
+<section class="doc" id="pagevente">
+  <div class="note">
+    <div class="kicker gold">PAGE DE VENTE</div>
+    <p>Bouton WhatsApp fonctionnel, formulaire de contact, lien vers la boutique, images produit en catalogue.</p>
+  </div>
+  <div class="tel">
+    <div class="barre"><span>kora.studio/sac-raphia</span></div>
+    <div class="visuel"><div class="tag kicker">Sac en raphia</div></div>
+    <div class="corps">
+      <h4>Le sac qui partout<br>fait la conversation</h4>
+      <div class="prix">24 500 FCFA <small>TTC</small></div>
+    </div>
+    <div class="cta">Commander sur WhatsApp</div>
+    <div class="champ">Votre numéro</div>
+    <div class="liste">
+      <div><b>✓</b> Livraison Abidjan en 24 h</div>
+      <div><b>✓</b> Paiement à la réception</div>
+      <div><b>✓</b> Échange sous 7 jours</div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. TABLEAU DE BORD -->
+<section class="doc" id="bord">
+  <div class="fenetre">
+    <div class="entete">
+      <h4>Boutique — trente derniers jours</h4>
+      <div class="pastille-lien">lien public actif</div>
+    </div>
+    <div class="grille">
+      <div class="carte"><span>Ventes</span><b>1 240 000</b><i>+18 %</i></div>
+      <div class="carte"><span>Commandes</span><b>86</b><i>+12</i></div>
+      <div class="carte"><span>Panier moyen</span><b>14 400</b><i>+6 %</i></div>
+      <div class="carte"><span>Visites</span><b>3 480</b><i>+41 %</i></div>
+    </div>
+    <div class="courbe">
+      <h5>Ventes par semaine</h5>
+      <svg viewBox="0 0 900 150" width="100%" height="150" preserveAspectRatio="none">
+        <polyline points="0,120 90,104 180,112 270,88 360,94 450,66 540,72 630,48 720,54 810,26 900,18"
+          fill="none" stroke="#C6A15B" stroke-width="3" stroke-linejoin="round"></polyline>
+        <polyline points="0,120 90,104 180,112 270,88 360,94 450,66 540,72 630,48 720,54 810,26 900,18 900,150 0,150"
+          fill="#C6A15B" opacity="0.08" stroke="none"></polyline>
+      </svg>
+    </div>
+    <table>
+      <thead><tr><th>Produit</th><th>Vendus</th><th>Reste</th><th>Chiffre</th></tr></thead>
+      <tbody>
+        <tr><td>Sac en raphia</td><td>34</td><td>6</td><td>833 000</td></tr>
+        <tr><td>Pochette wax</td><td>28</td><td>11</td><td>252 000</td></tr>
+        <tr><td>Ceinture cuir</td><td>24</td><td>2</td><td>155 000</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+</body>
+</html>
