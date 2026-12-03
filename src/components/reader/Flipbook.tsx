@@ -120,8 +120,17 @@ export function Flipbook({ publicId, pages, title, brand, allowDownload }: Flipb
       // La hauteur maximale se déduit de la fenêtre : une page A4 plafonnée à
       // 1080 px dépasse un écran de 1000 px et pousse la navigation sous la
       // ligne de flottaison. On réserve l'en-tête, le pied et une respiration.
-      const maxHeight = Math.min(1080, Math.max(420, window.innerHeight - 168));
-      const maxWidth = Math.min(760, Math.max(280, Math.floor(window.innerWidth * 0.48)));
+      // La contrainte qui mord est la hauteur, pas la largeur : une double page
+      // A4 grandit de 1,414 pour 1 en hauteur. En ne bornant que la largeur, le
+      // livre débordait de la scène et le bas de page était rogné.
+      const ratio = (pages[0]?.heightPx ?? 3508) / (pages[0]?.widthPx ?? 2480);
+      const verticalBudget = Math.max(420, window.innerHeight - 176);
+      const maxHeight = Math.min(1080, verticalBudget);
+      const maxWidth = Math.min(
+        760,
+        Math.max(280, Math.floor(window.innerWidth * 0.48)),
+        Math.floor(verticalBudget / ratio),
+      );
 
       const book = new PageFlip(hostRef.current, {
         width: 420,
