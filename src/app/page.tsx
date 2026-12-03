@@ -261,6 +261,13 @@ export default function HomePage() {
           footer { padding-bottom: 46px; }
           .hero { padding: 96px 0 104px; }
         }
+        @media (min-width: 900px) {
+          .hero-grid { grid-template-columns: 1.06fr .94fr; gap: 44px; }
+          .hero-doc { margin-top: 0; justify-content: flex-end; }
+          .hero-doc .sheet { width: min(80%, 380px); }
+          .hero-doc .aside { display: none; }
+        }
+
         @media (min-width: 1080px) {
           .mur { grid-template-columns: repeat(4, minmax(0,1fr)); }
           .hero .preuve img { width: 300px; }
