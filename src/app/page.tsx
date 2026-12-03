@@ -1,3 +1,6 @@
+import { Reveal } from "@/components/landing/Reveal";
+import { Showcase } from "@/components/landing/Showcase";
+
 /**
  * Page d'accueil — une seule page, longue, qui démontre au lieu de décrire.
  *
@@ -109,6 +112,46 @@ export default function HomePage() {
         .btn-ghost { border: 1px solid rgba(251,248,241,.35); color: #FBF8F1; }
         .serif { font-family: var(--serif); font-weight: 700; letter-spacing: -1.5px; line-height: 1.02; }
 
+        /* ANIMATIONS */
+        .reveal { opacity: 0; transform: translateY(22px);
+          transition: opacity .7s cubic-bezier(.22,.61,.36,1), transform .7s cubic-bezier(.22,.61,.36,1); }
+        .reveal.is-in { opacity: 1; transform: none; }
+
+        .hero-doc { display: flex; gap: 22px; align-items: flex-end; margin-top: 52px; }
+        .hero-doc .sheet { position: relative; width: min(62%, 330px); overflow: hidden;
+          box-shadow: 0 34px 90px rgba(0,0,0,.6); }
+        .hero-doc .sheet img { display: block; width: 100%; height: auto;
+          animation: sheetIn 1.5s .15s cubic-bezier(.22,.61,.36,1) both; }
+        .hero-doc .sheet::after { content: ""; position: absolute; inset: 0;
+          background: linear-gradient(180deg, rgba(12,14,19,.95), rgba(12,14,19,0) 45%);
+          animation: veil 2.1s .2s ease-out both; }
+        .hero-doc .aside { display: flex; flex-direction: column; gap: 10px; padding-bottom: 6px; }
+        .hero-doc .aside .bar { height: 2px; width: 84px; background: var(--accent);
+          transform-origin: left; animation: draw 1.1s .75s cubic-bezier(.22,.61,.36,1) both; }
+        .hero-doc .aside .note { font-size: 13px; line-height: 1.7; color: #8C877C; max-width: 22ch; }
+        .hero-doc .aside .note b { color: #E8E2D6; font-weight: 400; }
+        @keyframes sheetIn { from { opacity: 0; transform: scale(1.14) translateY(20px); }
+          to { opacity: 1; transform: scale(1) translateY(0); } }
+        @keyframes veil { from { opacity: 1; } to { opacity: 0; } }
+        @keyframes draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+        .vitrine { display: grid; gap: 26px; grid-template-columns: 1fr; align-items: center; margin-top: 42px; }
+        .vitrine-scene { position: relative; height: clamp(330px, 64vw, 540px); }
+        .vitrine-card { position: absolute; inset: 0; margin: 0; display: flex; align-items: center;
+          justify-content: center; will-change: transform, opacity;
+          transition: transform .8s cubic-bezier(.22,.61,.36,1), opacity .8s, filter .8s; }
+        .vitrine-card img { max-height: 100%; max-width: 100%; width: auto; object-fit: contain;
+          box-shadow: 0 26px 70px rgba(12,14,19,.3); background: var(--paper); }
+        .vitrine-card.is-active { opacity: 1; transform: translateX(0) scale(1) rotate(0deg); z-index: 3; }
+        .vitrine-card.is-next { opacity: .5; transform: translateX(15%) scale(.9) rotate(3deg); z-index: 2; }
+        .vitrine-card.is-prev { opacity: .5; transform: translateX(-15%) scale(.9) rotate(-3deg); z-index: 2; }
+        .vitrine-card.is-hidden { opacity: 0; transform: scale(.86); z-index: 1; }
+        .vitrine-metier { font-family: var(--serif); font-size: 22px; letter-spacing: -.5px; margin-top: 4px; }
+        .vitrine-fait { font-size: 14px; color: var(--muted); line-height: 1.6; margin-top: 6px; max-width: 34ch; }
+        .vitrine-dots { display: flex; gap: 8px; margin-top: 18px; }
+        .vitrine-dots button { width: 34px; height: 3px; border: 0; background: var(--line); cursor: pointer; padding: 0; }
+        .vitrine-dots button.on { background: var(--accent); }
+
         /* HERO */
         .hero { position: relative; background: var(--ink); color: #FBF8F1; overflow: hidden;
           padding: 74px 0 88px; }
@@ -145,7 +188,11 @@ export default function HomePage() {
 
         /* mur */
         .mur { display: grid; gap: 18px; grid-template-columns: repeat(2, minmax(0,1fr)); margin-top: 40px; }
-        .carte { text-decoration: none; color: inherit; display: block; }
+        .carte { margin: 0; }
+        .carte-link { text-decoration: none; color: inherit; display: block; transition: transform .45s cubic-bezier(.22,.61,.36,1); }
+        .carte-link:hover { transform: translateY(-4px); }
+        .carte-link:hover .cadre { border-color: var(--accent); box-shadow: 0 18px 40px rgba(12,14,19,.12); }
+        .carte .cadre { transition: border-color .35s, box-shadow .35s; }
         .carte .cadre { position: relative; background: var(--paper); border: 1px solid var(--line);
           overflow: hidden; display: flex; align-items: center; justify-content: center; }
         .carte.portrait .cadre { aspect-ratio: 3 / 4; padding: 10px; }
@@ -239,12 +286,17 @@ export default function HomePage() {
               Voir un document
             </a>
           </div>
-          <div className="preuve">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/preuves/magazine-720.webp" alt="Couverture du magazine Maison Truffaut" width={720} height={1018} />
-            <p className="note">
-              Document réel, composé par le moteur. Aucune maquette, aucune retouche.
-            </p>
+          <div className="hero-doc">
+            <div className="sheet">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/preuves/magazine-720.webp" alt="Couverture du magazine Maison Truffaut" width={720} height={1018} />
+            </div>
+            <div className="aside">
+              <div className="bar" />
+              <p className="note">
+                <b>Document réel.</b> Composé par le moteur, contrôlé page par page.
+              </p>
+            </div>
           </div>
         </div>
       </header>
@@ -297,6 +349,19 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* 2 bis — VITRINE ANIMÉE */}
+      <section className="bloc">
+        <div className="wrap">
+          <p className="kicker gold">Le défilé</p>
+          <h2 className="titre">Quatre documents, un seul moteur.</h2>
+          <p className="sous">
+            Ils défilent parce que c&apos;est la seule façon de montrer qu&apos;ils ne se ressemblent pas.
+            Survolez pour arrêter, cliquez sur un repère pour choisir.
+          </p>
+          <Showcase />
+        </div>
+      </section>
+
       {/* 3 — MUR DE PREUVES */}
       <section className="bloc alt" id="preuves">
         <div className="wrap">
@@ -308,29 +373,33 @@ export default function HomePage() {
           </p>
 
           <div className="mur">
-            {portrait.map((item) => (
-              <a className="carte portrait" href={`/preuves/${item.slug}-720.webp`} key={item.slug}>
-                <div className="cadre">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/preuves/${item.slug}-720.webp`} alt={item.alt} width={720} height={1018} loading="lazy" />
-                </div>
-                <div className="legende">
-                  <b>{item.type}</b>
-                  <span>{item.metier}</span>
-                </div>
-              </a>
+            {portrait.map((item, index) => (
+              <Reveal key={item.slug} delay={index * 70} as="figure" className="carte portrait">
+                <a className="carte-link" href={`/preuves/${item.slug}-720.webp`}>
+                  <div className="cadre">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/preuves/${item.slug}-720.webp`} alt={item.alt} width={720} height={1018} loading="lazy" />
+                  </div>
+                  <div className="legende">
+                    <b>{item.type}</b>
+                    <span>{item.metier}</span>
+                  </div>
+                </a>
+              </Reveal>
             ))}
-            {large.map((item) => (
-              <a className="carte large" href={`/preuves/${item.slug}-720.webp`} key={item.slug}>
-                <div className="cadre">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/preuves/${item.slug}-720.webp`} alt={item.alt} width={720} height={900} loading="lazy" />
-                </div>
-                <div className="legende">
-                  <b>{item.type}</b>
-                  <span>{item.metier}</span>
-                </div>
-              </a>
+            {large.map((item, index) => (
+              <Reveal key={item.slug} delay={(index + portrait.length) * 70} as="figure" className="carte large">
+                <a className="carte-link" href={`/preuves/${item.slug}-720.webp`}>
+                  <div className="cadre">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/preuves/${item.slug}-720.webp`} alt={item.alt} width={720} height={900} loading="lazy" />
+                  </div>
+                  <div className="legende">
+                    <b>{item.type}</b>
+                    <span>{item.metier}</span>
+                  </div>
+                </a>
+              </Reveal>
             ))}
           </div>
         </div>
