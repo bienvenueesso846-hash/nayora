@@ -206,7 +206,10 @@ export function Flipbook({ publicId, pages, title, brand, allowDownload }: Flipb
         </div>
       </header>
 
-      <div className="relative flex flex-1 items-center justify-center px-3 py-6">
+      <div
+        className="relative flex flex-1 items-center justify-center overflow-hidden px-3 py-4"
+        style={{ maxHeight: "calc(100vh - 132px)" }}
+      >
         {!ready ? (
           <div className="flex flex-col items-center gap-3">
             <div className="h-1 w-40 overflow-hidden rounded bg-white/10">
@@ -221,9 +224,12 @@ export function Flipbook({ publicId, pages, title, brand, allowDownload }: Flipb
           </div>
         ) : null}
 
+        {/* StPageFlip dimensionne le livre sur son parent : c'est donc la scène
+            qui doit être bornée, sinon la page A4 pousse la navigation sous la
+            ligne de flottaison. */}
         <div
           ref={hostRef}
-          className={ready ? "block max-w-full" : "pointer-events-none absolute opacity-0"}
+          className={ready ? "block h-full max-w-full" : "pointer-events-none absolute opacity-0"}
         >
           {pages.map((page, index) => (
             <div
