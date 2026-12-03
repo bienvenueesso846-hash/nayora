@@ -1,6 +1,5 @@
 import type { Prisma, ProjectType } from "@prisma/client";
 import { asTenant, type OrgContext } from "@/lib/auth/session";
-import { prisma } from "@/lib/db/prisma";
 import { slugify } from "@/lib/utils";
 import { FORMAT_PRESETS, toRenderSpec } from "@/config/formats";
 import { blueprintFor, paletteFromBrand } from "@/config/layouts";
@@ -26,7 +25,14 @@ export async function createProject(ctx: OrgContext, input: CreateProjectInput) 
   const spec = toRenderSpec(preset);
 
   return asTenant(ctx, async (db) => {
-    const slug = await uniqueSlug(ctx.organization.id, title);
+    // `uniqueSlug` interroge la MÊME transaction, jamais le client global.
+    //
+    // Constaté en production : la base est servie par un pool `connection_limit=1`
+    // (PgBouncer en mode transaction). Un appel au client global pendant qu'une
+    // transaction tient l'unique connexion attend dix secondes puis échoue en
+    // P2024 — la création de projet était donc impossible, sur un pool qui ne
+    // laisse aucune marge.
+    const slug = await uniqueSlug(db, ctx.organization.id, title);
 
     // Le brand kit nourrit la composition : accent et encre viennent de la
     // charte, la grille et le papier restent ceux du document.
@@ -84,11 +90,15 @@ export async function createProject(ctx: OrgContext, input: CreateProjectInput) 
   });
 }
 
-async function uniqueSlug(organizationId: string, title: string): Promise<string> {
+async function uniqueSlug(
+  db: Prisma.TransactionClient,
+  organizationId: string,
+  title: string,
+): Promise<string> {
   const base = slugify(title);
   for (let attempt = 0; attempt < 30; attempt += 1) {
     const candidate = attempt === 0 ? base : `${base}-${attempt + 1}`;
-    const taken = await prisma.project.findFirst({
+    const taken = await db.project.findFirst({
       where: { organizationId, slug: candidate },
       select: { id: true },
     });

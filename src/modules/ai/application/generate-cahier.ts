@@ -13,7 +13,6 @@
 
 import { Prisma } from "@prisma/client";
 import { asTenant, type OrgContext } from "@/lib/auth/session";
-import { prisma } from "@/lib/db/prisma";
 import { slugify } from "@/lib/utils";
 import { estimateCostUsd, generateJson, resolveLlm } from "@/lib/ai/provider";
 import {
@@ -125,7 +124,8 @@ export async function generateCahier(
   });
 
   const { projectId, pageCount } = await asTenant(ctx, async (db) => {
-    const slug = await uniqueSlug(ctx.organization.id, input.title);
+    // Même transaction : le pool de production n'a qu'une connexion.
+    const slug = await uniqueSlug(db, ctx.organization.id, input.title);
 
     const project = await db.project.create({
       data: {
@@ -198,11 +198,15 @@ export async function generateCahier(
   };
 }
 
-async function uniqueSlug(organizationId: string, title: string): Promise<string> {
+async function uniqueSlug(
+  db: Prisma.TransactionClient,
+  organizationId: string,
+  title: string,
+): Promise<string> {
   const base = slugify(title);
   for (let attempt = 0; attempt < 30; attempt += 1) {
     const candidate = attempt === 0 ? base : `${base}-${attempt + 1}`;
-    const taken = await prisma.project.findFirst({
+    const taken = await db.project.findFirst({
       where: { organizationId, slug: candidate },
       select: { id: true },
     });

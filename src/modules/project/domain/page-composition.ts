@@ -62,6 +62,55 @@ export function typeScale(widthPx: number): TypeScale {
   };
 }
 
+/**
+ * Largeur moyenne d'un glyphe, en em, par famille.
+ *
+ * Ces ratios ne servent pas au rendu — Fabric mesure les vraies métriques — mais
+ * au calcul de la hauteur d'un bloc de texte. Sous-estimer cette hauteur est le
+ * défaut qui casse une couverture : le titre passe sur trois lignes et le chapô
+ * vient se poser dessus. Georgia est plus étroite qu'Inter, Courier est large.
+ */
+const GLYPH_EM: Readonly<Record<string, number>> = {
+  Georgia: 0.5,
+  Inter: 0.52,
+  "Courier New": 0.6,
+};
+
+/**
+ * Hauteur d'un bloc de texte, calculée par retour à la ligne glouton.
+ *
+ * Le résultat est une majoration prudente : en cas d'erreur, on préfère un
+ * blanc trop grand à deux blocs superposés.
+ */
+export function estimateTextLayout(opts: {
+  readonly text: string;
+  readonly fontSize: number;
+  readonly width: number;
+  readonly fontFamily?: string;
+  readonly lineHeight?: number;
+  readonly charSpacing?: number;
+}): { readonly lines: number; readonly height: number } {
+  const em = GLYPH_EM[opts.fontFamily ?? "Inter"] ?? 0.52;
+  const tracking = opts.charSpacing ? (opts.charSpacing / 1000) * opts.fontSize : 0;
+  const charWidth = Math.max(1, em * opts.fontSize + tracking);
+  const perLine = Math.max(1, Math.floor(opts.width / charWidth));
+  const words = opts.text.split(/\s+/).filter(Boolean);
+
+  let lines = 1;
+  let current = 0;
+  for (const word of words) {
+    const needed = word.length + (current > 0 ? 1 : 0);
+    if (current > 0 && current + needed > perLine) {
+      lines += 1;
+      current = word.length;
+    } else {
+      current += needed;
+    }
+  }
+
+  return { lines, height: lines * opts.fontSize * (opts.lineHeight ?? 1.15) };
+}
+
 type SceneObject = Record<string, unknown>;
 
 interface TextSpec {
@@ -211,12 +260,21 @@ export function composeCover(
   );
 
   const titleTop = Math.round(page.heightPx * 0.46);
+  const titleWidth = Math.round(contentWidth * 0.92);
+  const titleLayout = estimateTextLayout({
+    text: identity.title,
+    fontSize: scale.display,
+    width: titleWidth,
+    fontFamily: "Georgia",
+    lineHeight: 0.98,
+  });
+
   objects.push(
     textbox({
       text: identity.title,
       left: scale.margin,
       top: titleTop,
-      width: Math.round(contentWidth * 0.92),
+      width: titleWidth,
       fontSize: scale.display,
       color: palette.ink,
       weight: "300",
@@ -226,12 +284,26 @@ export function composeCover(
   );
 
   if (identity.lead) {
+    const leadWidth = Math.round(contentWidth * 0.58);
+    const leadLayout = estimateTextLayout({
+      text: identity.lead,
+      fontSize: scale.lead,
+      width: leadWidth,
+      lineHeight: 1.45,
+    });
+    const ruleTop = page.heightPx - scale.margin - scale.lead * 2.4;
+    // Le chapô suit le titre, mais ne franchit jamais le filet de pied.
+    const leadTop = Math.min(
+      titleTop + titleLayout.height + Math.round(scale.lead * 0.8),
+      ruleTop - leadLayout.height - scale.body,
+    );
+
     objects.push(
       textbox({
         text: identity.lead,
         left: scale.margin,
-        top: titleTop + scale.display * 1.6,
-        width: Math.round(contentWidth * 0.58),
+        top: Math.round(leadTop),
+        width: leadWidth,
         fontSize: scale.lead,
         color: palette.muted,
         lineHeight: 1.45,
@@ -289,20 +361,35 @@ export function composeEditorial(
     }),
   );
 
-  let cursor = scale.margin + scale.caption * 6 + scale.title * 2.2;
+  const bodyWidth = Math.round(contentWidth * 0.62);
+  const headingLayout = estimateTextLayout({
+    text: options.heading,
+    fontSize: scale.title,
+    width: Math.round(contentWidth * 0.74),
+    fontFamily: "Georgia",
+    lineHeight: 1.08,
+  });
+
+  let cursor = scale.margin + scale.caption * 6 + headingLayout.height + Math.round(scale.body * 1.2);
   for (const paragraph of options.paragraphs) {
+    const layout = estimateTextLayout({
+      text: paragraph,
+      fontSize: scale.body,
+      width: bodyWidth,
+      lineHeight: 1.62,
+    });
     objects.push(
       textbox({
         text: paragraph,
         left: scale.margin,
-        top: cursor,
-        width: Math.round(contentWidth * 0.62),
+        top: Math.round(cursor),
+        width: bodyWidth,
         fontSize: scale.body,
         color: palette.ink,
         lineHeight: 1.62,
       }),
     );
-    cursor += scale.body * (paragraph.length > 240 ? 9 : 5);
+    cursor += layout.height + Math.round(scale.body * 1.1);
   }
 
   objects.push(folio(identity, scale, page));
@@ -358,13 +445,23 @@ export function composeMetrics(
       );
     }
 
+    const valueWidth = Math.round(columnWidth * 0.92);
+    const valueSize = Math.round(scale.display * 0.78);
+    const valueLayout = estimateTextLayout({
+      text: metric.value,
+      fontSize: valueSize,
+      width: valueWidth,
+      fontFamily: "Georgia",
+      lineHeight: 1,
+    });
+
     objects.push(
       textbox({
         text: metric.value,
         left,
         top: bandTop,
-        width: Math.round(columnWidth * 0.92),
-        fontSize: Math.round(scale.display * 0.78),
+        width: valueWidth,
+        fontSize: valueSize,
         color: palette.ink,
         weight: "300",
         family: "Georgia",
@@ -372,11 +469,19 @@ export function composeMetrics(
       }),
     );
 
+    const labelTop = Math.round(bandTop + valueLayout.height + scale.caption * 0.8);
+    const labelLayout = estimateTextLayout({
+      text: metric.label,
+      fontSize: scale.caption,
+      width: Math.round(columnWidth * 0.9),
+      charSpacing: 140,
+    });
+
     objects.push(
       textbox({
         text: metric.label,
         left,
-        top: bandTop + scale.display * 0.92,
+        top: labelTop,
         width: Math.round(columnWidth * 0.9),
         fontSize: scale.caption,
         color: palette.muted,
@@ -390,7 +495,7 @@ export function composeMetrics(
         textbox({
           text: metric.delta,
           left,
-          top: bandTop + scale.display * 1.42,
+          top: Math.round(labelTop + labelLayout.height + scale.body * 0.5),
           width: Math.round(columnWidth * 0.9),
           fontSize: scale.body,
           color: palette.accent,
@@ -470,11 +575,19 @@ export function composeContact(
     rule({ left: scale.margin, top: Math.round(page.heightPx * 0.38), width: Math.round(contentWidth * 0.22), height: 4, color: palette.accent }),
   );
 
+  const titleTop = Math.round(page.heightPx * 0.42);
+  const contactTitleLayout = estimateTextLayout({
+    text: identity.title,
+    fontSize: scale.title,
+    width: Math.round(contentWidth * 0.7),
+    fontFamily: "Georgia",
+  });
+
   objects.push(
     textbox({
       text: identity.title,
       left: scale.margin,
-      top: Math.round(page.heightPx * 0.42),
+      top: titleTop,
       width: Math.round(contentWidth * 0.7),
       fontSize: scale.title,
       color: palette.ink,
@@ -483,20 +596,26 @@ export function composeContact(
     }),
   );
 
-  let cursor = Math.round(page.heightPx * 0.42) + scale.title * 2;
+  let cursor = titleTop + contactTitleLayout.height + Math.round(scale.body * 1.6);
   for (const line of options.lines) {
+    const layout = estimateTextLayout({
+      text: line,
+      fontSize: scale.body,
+      width: Math.round(contentWidth * 0.6),
+      lineHeight: 1.6,
+    });
     objects.push(
       textbox({
         text: line,
         left: scale.margin,
-        top: cursor,
+        top: Math.round(cursor),
         width: Math.round(contentWidth * 0.6),
         fontSize: scale.body,
         color: palette.muted,
         lineHeight: 1.6,
       }),
     );
-    cursor += scale.body * 2.1;
+    cursor += layout.height + Math.round(scale.body * 0.5);
   }
 
   objects.push(brandMark(identity, scale, page.heightPx - scale.margin - scale.caption));

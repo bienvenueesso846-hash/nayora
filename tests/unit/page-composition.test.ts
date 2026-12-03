@@ -6,6 +6,7 @@ import {
   composeEditorial,
   composeGallery,
   composeMetrics,
+  estimateTextLayout,
   typeScale,
 } from "@/modules/project/domain/page-composition";
 import { blueprintFor, paletteFromBrand } from "@/config/layouts";
@@ -198,5 +199,101 @@ describe("paletteFromBrand", () => {
 
   it("retombe sur la palette par défaut sans brand kit", () => {
     expect(paletteFromBrand(undefined)).toEqual(DEFAULT_PALETTE);
+  });
+});
+
+/**
+ * Régression : un titre long fait passer la couverture sur trois lignes.
+ * Les premiers gabarits plaçaient le chapô à un décalage fixe (1,6 × display)
+ * et le texte se posait sur la dernière ligne du titre. Le contrôle mesure donc
+ * chaque boîte de texte avec son interligne réel.
+ */
+describe("densité du texte — aucun bloc ne se superpose", () => {
+  const longTitle = "Maison Truffaut — Le Magazine, Édition 01";
+
+  type TextBox = {
+    type: string;
+    text?: string;
+    left: number;
+    top: number;
+    width: number;
+    fontSize?: number;
+    lineHeight?: number;
+    fontFamily?: string;
+    charSpacing?: number;
+  };
+
+  function rects(objects: unknown[]) {
+    return (objects as TextBox[])
+      .filter((object) => object.type === "textbox" && typeof object.text === "string")
+      .map((object) => {
+        const layout = estimateTextLayout({
+          text: object.text ?? "",
+          fontSize: object.fontSize ?? 16,
+          width: object.width,
+          ...(object.fontFamily ? { fontFamily: object.fontFamily } : {}),
+          ...(object.lineHeight ? { lineHeight: object.lineHeight } : {}),
+          ...(object.charSpacing ? { charSpacing: object.charSpacing } : {}),
+        });
+        return { x1: object.left, y1: object.top, x2: object.left + object.width, y2: object.top + layout.height };
+      });
+  }
+
+  function collisions(objects: unknown[]) {
+    const items = rects(objects);
+    const hits: string[] = [];
+    for (let i = 0; i < items.length; i += 1) {
+      for (let j = i + 1; j < items.length; j += 1) {
+        const a = items[i];
+        const b = items[j];
+        if (a && b && a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2) {
+          hits.push(`${i}/${j}`);
+        }
+      }
+    }
+    return hits;
+  }
+
+  const long = { ...identity, title: longTitle };
+
+  it("couverture : le chapô ne recouvre pas un titre de trois lignes", () => {
+    expect(collisions(composeCover(long, A4))).toEqual([]);
+  });
+
+  it("contact : les coordonnées descendent sous le titre mesuré", () => {
+    expect(
+      collisions(composeContact(long, A4, { lines: ["Parlons de votre document.", "contact@nayora.app", "nayora.app"] })),
+    ).toEqual([]);
+  });
+
+  it("éditorial : deux paragraphes longs ne se chevauchent pas", () => {
+    const paragraph = "Un document se juge d'abord à ce qu'il laisse respirer. ".repeat(5);
+    expect(collisions(composeEditorial(long, A4, { heading: "Ce que ce document raconte", paragraphs: [paragraph, paragraph] }))).toEqual([]);
+  });
+
+  it("indicateurs : libellé et écart restent sous la valeur", () => {
+    expect(
+      collisions(
+        composeMetrics(long, A4, [
+          { label: "Chiffre d'affaires", value: "4,2 M€", delta: "+18 %" },
+          { label: "Marge brute", value: "47 %", delta: "+3 pts" },
+          { label: "Export", value: "12 %", delta: "+34 %" },
+        ]),
+      ),
+    ).toEqual([]);
+  });
+
+  it("aucune page du magazine ne déborde du format A4", () => {
+    const pages = blueprintFor(
+      "MAGAZINE",
+      { title: longTitle, geometry: A4, brandName: "Maison Truffaut", pagination: true },
+      DEFAULT_PALETTE,
+    );
+    for (const page of pages) {
+      for (const item of rects(page.objects)) {
+        expect(item.x2).toBeLessThanOrEqual(A4.widthPx);
+        expect(item.y2).toBeLessThanOrEqual(A4.heightPx);
+      }
+    }
   });
 });

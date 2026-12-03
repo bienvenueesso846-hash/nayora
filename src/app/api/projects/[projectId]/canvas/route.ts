@@ -14,7 +14,6 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { canEdit, requireProjectAccess } from "@/lib/projects/access";
 import { asTenant } from "@/lib/auth/session";
-import { prisma } from "@/lib/db/prisma";
 import { validateSavePayload } from "@/modules/project/domain/canvas-document";
 
 export const runtime = "nodejs";
@@ -134,7 +133,7 @@ export async function PATCH(
         select: { updatedAt: true },
       });
 
-      await maybeSnapshot(params.projectId, access.user.id, document.pages.length);
+      await maybeSnapshot(db, params.projectId, access.user.id, document.pages.length);
 
       return project.updatedAt.getTime();
     });
@@ -154,8 +153,13 @@ export async function PATCH(
  * en arrière après une mauvaise manipulation, assez peu pour ne pas stocker
  * 400 versions par session d'édition.
  */
-async function maybeSnapshot(projectId: string, userId: string, pageCount: number) {
-  const last = await prisma.projectVersion.findFirst({
+async function maybeSnapshot(
+  db: Prisma.TransactionClient,
+  projectId: string,
+  userId: string,
+  pageCount: number,
+) {
+  const last = await db.projectVersion.findFirst({
     where: { projectId, isAutosave: true },
     orderBy: { createdAt: "desc" },
     select: { createdAt: true },
@@ -163,18 +167,18 @@ async function maybeSnapshot(projectId: string, userId: string, pageCount: numbe
 
   if (last && Date.now() - last.createdAt.getTime() < 120_000) return;
 
-  const pages = await prisma.page.findMany({
+  const pages = await db.page.findMany({
     where: { projectId },
     orderBy: { position: "asc" },
     select: { id: true, position: true, canvasJson: true, role: true },
   });
 
-  const lastSequence = await prisma.projectVersion.aggregate({
+  const lastSequence = await db.projectVersion.aggregate({
     where: { projectId },
     _max: { sequence: true },
   });
 
-  await prisma.projectVersion.create({
+  await db.projectVersion.create({
     data: {
       projectId,
       createdById: userId,
