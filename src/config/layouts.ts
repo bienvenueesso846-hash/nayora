@@ -13,6 +13,8 @@
 
 import type { ProjectType } from "@prisma/client";
 import { buildIssue } from "@/modules/project/domain/editorial/issue";
+import { buildCatalog } from "@/modules/project/domain/editorial/catalog";
+import { buildMenu } from "@/modules/project/domain/editorial/menu";
 import type { BrandTokens } from "@/modules/brand/domain/brand-tokens";
 import {
   DEFAULT_PALETTE,
@@ -229,6 +231,28 @@ export function blueprintFor(
       categories: "DESIGN / CULTURE / BUSINESS / ART DE VIVRE",
       tagline: "Penser le présent. Dessiner demain.",
       subtitle: "Une édition composée sur grille : hiérarchie constante, sommaire paginé, contrôle typographique.",
+      palette,
+    });
+  }
+
+  // Catalogue et carte suivent la même grammaire que le magazine : sommaire
+  // paginé pour de vrai, grille régulière, prix alignés, contrôle typographique.
+  if (type === "CATALOG") {
+    return buildCatalog({
+      title: input.title,
+      geometry: input.geometry,
+      brand: input.brandName,
+      subtitle: "Objets choisis pour leur matière, leur usage et leur durée.",
+      palette,
+    });
+  }
+
+  if (type === "MENU") {
+    return buildMenu({
+      title: input.title,
+      geometry: input.geometry,
+      brand: input.brandName,
+      subtitle: "Cuisine de saison, produits frais, service continu.",
       palette,
     });
   }

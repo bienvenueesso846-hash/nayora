@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildIssue, DEFAULT_SECTIONS, type MagazineSection } from "@/modules/project/domain/editorial/issue";
+import { buildCatalog } from "@/modules/project/domain/editorial/catalog";
+import { buildMenu } from "@/modules/project/domain/editorial/menu";
 import { lintIssue, lintPage } from "@/modules/project/domain/editorial/lint";
 import { editorialGrid, span } from "@/modules/project/domain/editorial/grid";
 import { DEFAULT_PALETTE } from "@/modules/project/domain/page-composition";
@@ -143,5 +145,88 @@ describe("grille", () => {
     const grid = editorialGrid(A4);
     expect(span(grid, 12)).toBe(grid.contentWidth);
     expect(grid.column).toBeGreaterThan(100);
+  });
+});
+
+describe("catalogue — même grammaire que l'édition", () => {
+  const pages = buildCatalog({ ...base, title: "Collection 2026", subtitle: "Objets pour la maison." });
+
+  it("ouvre sur une couverture, oriente par un sommaire, ferme sur un colophon", () => {
+    expect(pages[0]?.role).toBe("COVER");
+    expect(pages[1]?.name).toBe("Sommaire");
+    expect(pages.at(-1)?.role).toBe("BACK_COVER");
+  });
+
+  it("ne produit aucune erreur typographique", () => {
+    const errors = lintIssue(pages, A4).filter((finding) => finding.severity === "error");
+    expect(errors).toEqual([]);
+  });
+
+  it("le sommaire renvoie aux pages de rayons qui existent", () => {
+    const toc = pages[1]?.toc ?? [];
+    expect(toc.length).toBeGreaterThanOrEqual(2);
+    for (const entry of toc) {
+      const target = pages[entry.page - 1];
+      expect(target?.name).toContain("Rayon");
+    }
+  });
+
+  it("aligne chaque référence et son prix sur la même ligne", () => {
+    const gridPage = pages[2];
+    if (!gridPage) return;
+    const meta = gridPage.objects.filter(
+      (object) => typeof object.text === "string" && object.text.includes("  ·  "),
+    );
+    expect(meta.length).toBeGreaterThanOrEqual(4);
+    const lefts = new Set(meta.map((object) => object.left));
+    expect(lefts.size).toBeLessThanOrEqual(2);
+  });
+
+  it("réserve une fiche produit distincte de la grille", () => {
+    const sheet = pages.find((page) => page.role === "SPREAD");
+    expect(sheet).toBeDefined();
+    expect(
+      sheet?.objects.some(
+        (object) => typeof object.text === "string" && object.text.toLowerCase().includes("référence"),
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("carte — même grammaire que l'édition", () => {
+  const pages = buildMenu({ ...base, title: "La Carte", subtitle: "Cuisine de saison." });
+
+  it("ne produit aucune erreur typographique", () => {
+    const errors = lintIssue(pages, A4).filter((finding) => finding.severity === "error");
+    expect(errors).toEqual([]);
+  });
+
+  it("porte les trois services de la carte", () => {
+    const text = pages
+      .flatMap((page) => page.objects)
+      .filter((object) => typeof object.text === "string")
+      .map((object) => object.text as string)
+      .join(" | ");
+    expect(text).toContain("Pour commencer");
+    expect(text).toContain("Les plats");
+    expect(text).toContain("Pour finir");
+  });
+
+  it("aligne tous les prix sur la même colonne de droite", () => {
+    const prices = pages
+      .flatMap((page) => page.objects)
+      .filter((object) => typeof object.text === "string" && /^\d+\s?€$/.test(object.text));
+    expect(prices.length).toBeGreaterThan(5);
+    const rights = new Set(prices.map((object) => Math.round((object.left as number) + (object.width as number))));
+    expect(rights.size).toBe(1);
+  });
+
+  it("n'imprime jamais un plat sur une page sans son prix", () => {
+    for (const page of pages.slice(1, -1)) {
+      const hasPrice = page.objects.some(
+        (object) => typeof object.text === "string" && /^\d+\s?€$/.test(object.text),
+      );
+      expect(hasPrice).toBe(true);
+    }
   });
 });

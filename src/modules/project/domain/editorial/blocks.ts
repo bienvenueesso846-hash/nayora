@@ -656,39 +656,51 @@ export function colophonPage(
 /** Cadre d'image vide, avec légende — un emplacement, pas un trou. */
 export function imageSlot(
   ctx: IssueContext,
-  opts: { left: number; top: number; width: number; height: number; caption: string; index: number },
+  opts: { left: number; top: number; width: number; height: number; caption?: string; index: number },
 ): SceneObject[] {
   const { type, ink, grid } = ctx;
+  const tagHeight = Math.round(type.kicker.size * 1.2);
+  const gap = Math.round(grid.baseline * 0.35);
+  // `height` est la hauteur du BLOC (repère + cadre). Le repère est posé
+  // au-dessus du cadre, jamais dedans : l'intérieur d'une image appartient à
+  // l'image, un texte qui y traîne est un défaut visible sur tout document.
+  const frameTop = opts.top + tagHeight + gap;
+  const frameHeight = Math.max(40, opts.height - tagHeight - gap);
+
   return [
-    frame({
+    textbox({
+      text: `VISUEL ${String(opts.index).padStart(2, "0")}`,
       left: opts.left,
       top: opts.top,
       width: opts.width,
-      height: opts.height,
-      color: ink.muted,
-      strokeWidth: 1,
-      fill: "transparent",
-    }),
-    textbox({
-      text: `VISUEL ${String(opts.index).padStart(2, "0")}`,
-      left: opts.left + Math.round(grid.gutter * 0.6),
-      top: opts.top + Math.round(grid.gutter * 0.6),
-      width: opts.width - grid.gutter,
       fontSize: type.kicker.size,
       color: ink.muted,
       family: MONO,
       charSpacing: type.kicker.tracking,
       upper: true,
     }),
-    textbox({
-      text: opts.caption,
+    frame({
       left: opts.left,
-      top: opts.top + opts.height + Math.round(grid.baseline * 0.4),
+      top: frameTop,
       width: opts.width,
-      fontSize: type.small.size,
+      height: frameHeight,
       color: ink.muted,
-      family: SANS,
-      lineHeight: 1.4,
+      strokeWidth: 1,
+      fill: "transparent",
     }),
+    ...(opts.caption
+      ? [
+          textbox({
+            text: opts.caption,
+            left: opts.left,
+            top: frameTop + frameHeight + Math.round(grid.baseline * 0.45),
+            width: opts.width,
+            fontSize: type.small.size,
+            color: ink.muted,
+            family: SANS,
+            lineHeight: 1.4,
+          }),
+        ]
+      : []),
   ];
 }

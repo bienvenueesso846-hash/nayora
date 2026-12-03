@@ -144,6 +144,36 @@ export function lintPage(page: BuiltPage, index: number, geometry: PageGeometry)
     }
   }
 
+  // 2 ter. Aucun texte dans un cadre.
+  //
+  // Un cadre est un emplacement d'image : du texte posé dedans se retrouvera
+  // par-dessus la photographie une fois celle-ci placée. Seul le repère de
+  // l'emplacement a le droit d'être là — et il est désormais dessiné au-dessus.
+  const frames = page.objects
+    .filter(
+      (object) =>
+        object.type === "rect" &&
+        typeof object.height === "number" &&
+        object.height >= grid.baseline * 4 &&
+        object.fill === "transparent",
+    )
+    .map((object) => rectBox(object))
+    .filter((box): box is { x1: number; y1: number; x2: number; y2: number } => box !== null);
+
+  for (const box of boxes) {
+    for (const frameBox of frames) {
+      if (box.x1 < frameBox.x2 && frameBox.x1 < box.x2 && box.y1 < frameBox.y2 && frameBox.y1 < box.y2) {
+        findings.push({
+          code: "overlap",
+          severity: "error",
+          page: number,
+          message: `« ${box.label} » est posé dans un cadre d'image.`,
+        });
+        break;
+      }
+    }
+  }
+
   // 3. Marge de sécurité : le texte ne colle jamais au bord.
   for (const box of boxes) {
     if (box.x1 < grid.margin - 4 || box.x2 > grid.width - grid.margin + 4) {
