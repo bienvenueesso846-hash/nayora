@@ -13,7 +13,7 @@ export default async function RegisterPage({
   searchParams: { error?: string; name?: string; email?: string; org?: string };
 }) {
   const current = await getSessionUser();
-  if (current) redirect("/app");
+  if (current) redirect("/creer");
 
   async function createAccount(formData: FormData) {
     "use server";
@@ -34,7 +34,7 @@ export default async function RegisterPage({
       redirect(`/inscription?${params.toString()}`);
     }
 
-    await signIn("credentials", { email, password, redirectTo: "/app" });
+    await signIn("credentials", { email, password, redirectTo: "/creer" });
   }
 
   const messages: Record<string, string> = {
@@ -50,7 +50,7 @@ export default async function RegisterPage({
         Ouvrir votre atelier
       </h1>
       <p className="mt-2 text-body text-ink-600">
-        14 jours d'essai. Aucune carte bancaire.
+        Mot de passe : 10 caractères minimum, avec lettres et chiffres.
       </p>
 
       {searchParams.error ? (

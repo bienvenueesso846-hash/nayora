@@ -18,7 +18,7 @@ export default async function LoginPage({
   searchParams: { error?: string };
 }) {
   const user = await getSessionUser();
-  if (user) redirect("/app");
+  if (user) redirect("/creer");
 
   async function authenticate(formData: FormData) {
     "use server";
@@ -26,7 +26,7 @@ export default async function LoginPage({
     const password = String(formData.get("password") ?? "");
 
     try {
-      await signIn("credentials", { email, password, redirectTo: "/app" });
+      await signIn("credentials", { email, password, redirectTo: "/creer" });
     } catch (error) {
       if (error instanceof AuthError) {
         redirect("/connexion?error=credentials");

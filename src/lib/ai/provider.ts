@@ -116,11 +116,11 @@ export async function generateJson(
   const config = resolveLlm();
   if (!config) throw new LlmNotConfiguredError();
 
-  const response = await fetch(`${config.baseUrl}/chat/completions`, {
+  const appeler = (apiKey: string) => fetch(`${config.baseUrl}/chat/completions`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      authorization: `Bearer ${config.apiKey}`,
+      authorization: `Bearer ${apiKey}`,
     },
     signal: options.signal,
     body: JSON.stringify({
@@ -134,6 +134,10 @@ export async function generateJson(
       ],
     }),
   });
+
+  let response = await appeler(config.apiKey);
+  const secours = config.provider === "groq" ? process.env.GROQ_API_KEY_2 : undefined;
+  if (response.status === 429 && secours) response = await appeler(secours);
 
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
