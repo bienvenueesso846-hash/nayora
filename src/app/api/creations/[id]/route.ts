@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { estTesteur } from "@/modules/commande/domain/testeur";
 import { getSessionUser } from "@/lib/auth/session";
 import type { Contenu } from "@/modules/commande/domain/contenu";
 import type { Brief } from "@/modules/commande/domain/offre";
@@ -19,7 +20,7 @@ export async function GET(_request: Request, { params }: Params) {
   const c = await trouver(user.id, params.id);
   if (!c) return erreur("Création introuvable.", 404);
   const contenu = c.contenu as unknown as Contenu;
-  const payee = await estPayee(user.id, c.commandeId);
+  const payee = await estPayee(user.id, c.commandeId, estTesteur(user.email, process.env.EMAILS_TEST));
   return NextResponse.json({
     id: c.id,
     brief: c.brief,
@@ -36,7 +37,7 @@ export async function POST(request: Request, { params }: Params) {
   if (!user) return erreur("Connectez-vous.", 401);
   const c = await trouver(user.id, params.id);
   if (!c) return erreur("Création introuvable.", 404);
-  if (!(await estPayee(user.id, c.commandeId))) return erreur("Paiement non confirmé.", 402);
+  if (!(await estPayee(user.id, c.commandeId, estTesteur(user.email, process.env.EMAILS_TEST)))) return erreur("Paiement non confirmé.", 402);
 
   const corps = (await request.json().catch(() => null)) as { photos?: unknown; publier?: unknown } | null;
   const photos = Array.isArray(corps?.photos)

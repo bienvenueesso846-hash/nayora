@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { estTesteur } from "@/modules/commande/domain/testeur";
 import { getSessionUser } from "@/lib/auth/session";
 import { estPayee } from "@/modules/commande/infrastructure/creations";
 import { descellerOuNull } from "@/modules/commande/infrastructure/jeton";
@@ -12,6 +13,6 @@ export async function POST(request: Request) {
   const b = (await request.json().catch(() => null)) as { jeton?: unknown } | null;
   const s = descellerOuNull(String(b?.jeton ?? ""));
   if (!s || s.userId !== user.id) return NextResponse.json({ message: "Création introuvable." }, { status: 404 });
-  if (!(await estPayee(user.id, s.commandeId))) return NextResponse.json({ message: "Paiement non confirmé." }, { status: 402 });
+  if (!(await estPayee(user.id, s.commandeId, estTesteur(user.email, process.env.EMAILS_TEST)))) return NextResponse.json({ message: "Paiement non confirmé." }, { status: 402 });
   return NextResponse.json({ contenu: s.contenu });
 }
