@@ -1076,3 +1076,20 @@ model Notification {
   @@index([userId, read, createdAt])
   @@map("notifications")
 }
+
+/// Achat unique d'un plan (2 ou 3 créations). Rattaché à l'utilisateur, pas à une
+/// organisation : le client de la boutique ne voit jamais le studio.
+model Commande {
+  id             String    @id @default(cuid())
+  userId         String
+  plan           String
+  payee          Boolean   @default(false)
+  utilisees      Int       @default(0)
+  brouillon      Boolean   @default(false)
+  transactionIds String[]  @default([])
+  payeeAt        DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@map("commandes")
+}
