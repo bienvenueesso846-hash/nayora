@@ -6,6 +6,12 @@ export interface Transaction {
   readonly amount: number;
   readonly commandeId: string;
   readonly userId: string;
+  /**
+   * Réponse brute de FedaPay. Sert uniquement à journaliser le motif d'un refus :
+   * en réel, « Une erreur s'est produite » côté guichet ne dit rien, et c'est ici
+   * que se trouve le code d'échec de l'opérateur.
+   */
+  readonly brut: Json;
 }
 
 type Json = Record<string, unknown>;
@@ -44,6 +50,7 @@ export async function lireTransaction(id: string, f: Fetch = fetch): Promise<Tra
     amount: Number(t.amount),
     commandeId: String(meta.commandeId ?? ""),
     userId: String(meta.userId ?? ""),
+    brut: t,
   };
 }
 

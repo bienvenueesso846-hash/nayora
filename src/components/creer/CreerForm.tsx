@@ -7,6 +7,29 @@ import { SEUIL_MOTS, decouper } from "@/modules/commande/domain/long";
 import { estVisuel, rendre } from "@/modules/commande/domain/rendu";
 import { CSS } from "./styles";
 
+/** États possibles au retour de FedaPay, tels que l'URL les transporte. */
+export type Etat = "ok" | "refuse" | "attente" | "inconnue";
+
+/** Ce que le retour de FedaPay doit dire au client — jamais un échec muet. */
+const RETOURS: Record<Etat, { ton: "ok" | "attente" | "erreur"; texte: string }> = {
+  ok: { ton: "ok", texte: "Paiement confirmé. Vos créations sont créditées sur ce compte." },
+  refuse: {
+    ton: "erreur",
+    texte:
+      "L'opérateur a refusé la transaction. Aucun montant n'a été débité. Vérifiez le numéro et le solde, puis réessayez.",
+  },
+  attente: {
+    ton: "attente",
+    texte:
+      "Nous n'avons pas encore reçu la confirmation de FedaPay. Si vous avez été débité, le crédit arrivera dès la confirmation — rien n'est perdu.",
+  },
+  inconnue: {
+    ton: "erreur",
+    texte:
+      "Nous n'avons pas pu rattacher cette transaction à une commande. Aucun crédit n'a été appliqué. N'envoyez pas d'argent une seconde fois avant de nous l'écrire.",
+  },
+};
+
 const CLE = "nayora-creation";
 const VIDE: Brief = { plan: "essentiel", format: "flyer", marque: "", contenu: "", whatsapp: "", lien: "" };
 
@@ -65,7 +88,8 @@ async function api<T>(url: string, corps?: unknown): Promise<T> {
   return data;
 }
 
-export function CreerForm({ paiementOuvert }: { paiementOuvert: boolean }) {
+export function CreerForm({ paiementOuvert, etat }: { paiementOuvert: boolean; etat?: Etat }) {
+  const retour = etat ? RETOURS[etat] : undefined;
   const [brief, setBrief] = useState<Brief>(VIDE);
   const [photos, setPhotos] = useState<string[]>([]);
   const [creation, setCreation] = useState<Creation | null>(null);
@@ -211,6 +235,11 @@ export function CreerForm({ paiementOuvert }: { paiementOuvert: boolean }) {
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <a href="/" className="retour">← NAYORA</a>
       <h1>Que voulez-vous créer ?</h1>
+      {retour ? (
+        <p className="avis" role="status" data-ton={retour.ton}>
+          {retour.texte}
+        </p>
+      ) : null}
       <form onSubmit={creer} noValidate>
         <fieldset>
           <legend>1. Votre plan</legend>
