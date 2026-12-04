@@ -64,6 +64,14 @@ export async function registerUser(input: RegisterInput): Promise<RegisterResult
         select: { id: true, slug: true },
       });
 
+      // `subscriptions` et `brand_kits` sont sous RLS **et** FORCE : la politique
+      // `organizationId = app_current_org()` s'applique au propriétaire aussi.
+      // L'organisation vient d'exister ; on pose donc son contexte dans CETTE
+      // transaction avant les lignes qui en dépendent. Sans cela, la 4e écriture
+      // viole la politique (42501) et toute l'inscription est annulée.
+      await tx.$executeRaw`SELECT set_config('app.current_user_id', ${user.id}, true)`;
+      await tx.$executeRaw`SELECT set_config('app.current_org_id', ${organization.id}, true)`;
+
       await tx.membership.create({
         data: {
           organizationId: organization.id,

@@ -1,0 +1,20 @@
+[
+  {
+    "code": "overlap",
+    "severity": "error",
+    "page": 3,
+    "message": "« Une page réussie se reconnaît à  » recouvre « ÉDITO »."
+  },
+  {
+    "code": "overlap",
+    "severity": "error",
+    "page": 3,
+    "message": "« Une page réussie se reconnaît à  » recouvre « 03 / 13 »."
+  },
+  {
+    "code": "overlap",
+    "severity": "error",
+    "page": 3,
+    "message": "Un filet traverse « Une page réussie se reconnaît à  »."
+  }
+]
