@@ -54,12 +54,12 @@ function visuel(h: Habillage, titre: string, points: string[], pied: string, pho
     ? `<image href="${photo}" x="80" y="${haut}" width="920" height="${hauteurImage}" preserveAspectRatio="xMidYMid slice"/>`
     : `<circle cx="860" cy="${haut + 75}" r="75" fill="${accent}"/><rect x="80" y="${haut + 60}" width="620" height="14" fill="${accent}" opacity=".5"/>`;
   y = haut + hauteurImage + 20;
-  corps += bloc(titre, 82, 21, 3, encre, 'font-family="Georgia,serif" font-weight="700"');
+  corps += bloc(titre, photo ? 82 : 100, photo ? 21 : 17, 4, encre, 'font-family="Georgia,serif" font-weight="700"');
   y += 20;
   for (const p of points.slice(0, photo ? 3 : 7)) {
     if (y > 1140) break;
-    corps += bloc(`• ${p}`, 36, 48, 2, encre);
-    y += 8;
+    corps += photo ? bloc(`• ${p}`, 36, 48, 2, encre) : bloc(`• ${p}`, 48, 36, 3, encre);
+    y += photo ? 8 : 30;
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350" width="1080" height="1350" font-family="Arial,sans-serif"><rect width="1080" height="1350" fill="${fond}"/>${image}${corps}<rect x="80" y="1210" width="920" height="90" rx="45" fill="${accent}"/><text x="540" y="1267" text-anchor="middle" font-size="34" font-weight="700" fill="${fond}">${echapper(pied.slice(0, 46))}</text><text x="1000" y="104" text-anchor="end" font-size="28" fill="${encre}">${folio}</text></svg>`;
 }
