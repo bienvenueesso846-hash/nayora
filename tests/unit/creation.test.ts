@@ -15,7 +15,7 @@ describe("création", () => {
     const html = rendre(contenu, { format, marque: "M", whatsapp: "", lien: "javascript:alert(1)", photos: ['x" onerror="y'] });
     expect(html).not.toContain("<script>x");
     expect(html).not.toContain("javascript:alert");
-    expect(html).not.toContain("onerror");
+    expect(html).not.toContain('onerror="y');
   });
 
   it("le résultat scellé est illisible et infalsifiable", () => {

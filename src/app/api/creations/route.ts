@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth/session";
 import { LlmNotConfiguredError, LlmRequestError } from "@/lib/ai/provider";
 import { FORMATS, PLANS, validerBrief, type Brief } from "@/modules/commande/domain/offre";
+import { lister } from "@/modules/commande/infrastructure/archive";
+import type { Contenu } from "@/modules/commande/domain/contenu";
 import { creerContenu, PaiementRequisError } from "@/modules/commande/infrastructure/creations";
 
 export const runtime = "nodejs";
@@ -25,7 +27,7 @@ export async function POST(request: Request) {
     const r = await creerContenu(user.id, brief);
     // Avant paiement : seuls le titre et le sommaire quittent le serveur en clair.
     const apercu = { titre: r.contenu.titre, accroche: r.contenu.accroche, sommaire: r.contenu.blocs.map((x) => x.titre) };
-    return NextResponse.json({ jeton: r.jeton, apercu, contenu: r.ouvert ? r.contenu : null });
+    return NextResponse.json({ id: r.id, jeton: r.jeton, apercu, contenu: r.ouvert ? r.contenu : null });
   } catch (error) {
     if (error instanceof PaiementRequisError) return erreur("Votre aperçu attend déjà : payez pour l'ouvrir et continuer à créer.", 402);
     console.error("[creation]", error);
@@ -36,4 +38,13 @@ export async function POST(request: Request) {
     if (error instanceof LlmRequestError) return erreur(`L'IA a refusé la demande (code ${error.status}).`, 502);
     return erreur("La création a échoué. Réessayez ; votre crédit n'a pas été retiré.", 500);
   }
+}
+
+export async function GET() {
+  const user = await getSessionUser();
+  if (!user) return NextResponse.json({ creations: [] });
+  const liste = await lister(user.id).catch(() => []);
+  return NextResponse.json({
+    creations: liste.map((c) => ({ id: c.id, titre: (c.contenu as unknown as Contenu).titre, date: c.createdAt })),
+  });
 }

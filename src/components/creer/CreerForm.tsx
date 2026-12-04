@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import type { Contenu } from "@/modules/commande/domain/contenu";
 import { FORMATS, MOTS_MAX, PLANS, compterMots, formatsDuPlan, validerBrief, type Brief, type PlanId } from "@/modules/commande/domain/offre";
+import { SEUIL_MOTS, decouper } from "@/modules/commande/domain/long";
 import { estVisuel, rendre } from "@/modules/commande/domain/rendu";
 import { CSS } from "./styles";
 
@@ -10,6 +11,7 @@ const CLE = "nayora-creation";
 const VIDE: Brief = { plan: "essentiel", format: "flyer", marque: "", contenu: "", whatsapp: "", lien: "" };
 
 interface Creation {
+  id?: string | null;
   jeton: string;
   brief: Brief;
   photos: string[];
@@ -36,13 +38,29 @@ function telecharger(nom: string, html: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
-async function api<T>(url: string, corps: unknown): Promise<T> {
-  const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corps) });
+class Sature extends Error {}
+
+/** Le quota de l'IA se recharge chaque minute : on patiente au lieu d'échouer. */
+async function patienter<T>(action: () => Promise<T>, signaler: (m: string) => void): Promise<T> {
+  for (let essai = 0; ; essai++) {
+    try {
+      return await action();
+    } catch (e) {
+      if (!(e instanceof Sature) || essai >= 6) throw e;
+      signaler("L'IA reprend son souffle, patientez 30 secondes…");
+      await new Promise((r) => setTimeout(r, 30_000));
+    }
+  }
+}
+
+async function api<T>(url: string, corps?: unknown): Promise<T> {
+  const res = await fetch(url, corps === undefined ? undefined : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corps) });
   if (res.status === 401) {
     window.location.assign("/connexion");
     throw new Error("Connectez-vous.");
   }
   const data = (await res.json().catch(() => ({}))) as T & { message?: string; error?: string };
+  if (res.status === 429) throw new Sature(data.message ?? "IA saturée. Réessayez dans une minute.");
   if (!res.ok) throw new Error(data.message ?? "Service indisponible pour le moment. Réessayez.");
   return data;
 }
@@ -54,6 +72,40 @@ export function CreerForm({ paiementOuvert }: { paiementOuvert: boolean }) {
   const [erreurs, setErreurs] = useState<string[]>([]);
   const [info, setInfo] = useState("");
   const [occupe, setOccupe] = useState(false);
+  const [anciennes, setAnciennes] = useState<{ id: string; titre: string; date: string }[]>([]);
+  const [lien, setLien] = useState("");
+
+  useEffect(() => {
+    fetch("/api/creations")
+      .then((r) => r.json())
+      .then((d: { creations?: { id: string; titre: string; date: string }[] }) => setAnciennes(d.creations ?? []))
+      .catch(() => setAnciennes([]));
+  }, [creation?.id]);
+
+  async function reprendre(id: string) {
+    setErreurs([]);
+    setLien("");
+    try {
+      const c = await api<Creation>(`/api/creations/${id}`);
+      setBrief({ ...c.brief, contenu: "" });
+      setPhotos(c.photos);
+      garder(c);
+    } catch (e) {
+      setErreurs([e instanceof Error ? e.message : "Reprise impossible."]);
+    }
+  }
+
+  async function enregistrer(publier: boolean) {
+    if (!creation?.id) return setErreurs(["La sauvegarde en ligne n'est pas encore disponible pour cette création."]);
+    setErreurs([]);
+    try {
+      const r = await api<{ chemin: string | null }>(`/api/creations/${creation.id}`, { photos: creation.photos, publier });
+      if (r.chemin) setLien(window.location.origin + r.chemin);
+      else setInfo("Création et photos sauvegardées en ligne.");
+    } catch (e) {
+      setErreurs([e instanceof Error ? e.message : "Sauvegarde impossible."]);
+    }
+  }
 
   const garder = useCallback((c: Creation) => {
     setCreation(c);
@@ -115,8 +167,23 @@ export function CreerForm({ paiementOuvert }: { paiementOuvert: boolean }) {
     if (liste.length) return;
     setOccupe(true);
     try {
-      const r = await api<Pick<Creation, "jeton" | "apercu" | "contenu">>("/api/creations", brief);
-      garder({ ...r, brief, photos });
+      let envoi = brief;
+      if (compterMots(brief.contenu) > SEUIL_MOTS) {
+        const parties = decouper(brief.contenu);
+        const notes: string[] = [];
+        for (const [i, morceau] of parties.entries()) {
+          setInfo(`Lecture de votre texte : partie ${i + 1} sur ${parties.length}. Gardez cette page ouverte.`);
+          const r = await patienter(() => api<{ notes: string }>("/api/creations/condenser", { plan: brief.plan, morceau }), setInfo);
+          notes.push(r.notes);
+        }
+        envoi = { ...brief, contenu: notes.join("\n\n") };
+      }
+      setInfo("Composition de votre création…");
+      const r = await patienter(() => api<Pick<Creation, "id" | "jeton" | "apercu" | "contenu">>("/api/creations", envoi), setInfo);
+      setLien("");
+      // Le texte long reste hors du stockage local, limité en taille.
+      garder({ ...r, brief: { ...brief, contenu: brief.contenu.slice(0, 20_000) }, photos });
+      setInfo("");
     } catch (err) {
       setErreurs([err instanceof Error ? err.message : "La création a échoué."]);
     } finally {
@@ -201,10 +268,26 @@ export function CreerForm({ paiementOuvert }: { paiementOuvert: boolean }) {
         <section className="resultat">
           <h2>Votre création</h2>
           <iframe title="Résultat" srcDoc={html} sandbox="allow-scripts allow-downloads allow-modals allow-forms" />
+          <button type="button" onClick={() => void enregistrer(false)}>Sauvegarder en ligne</button>
+          {creation.brief.plan === "prestige" && ["pageVente", "magazine"].includes(creation.brief.format) && (
+            <button type="button" onClick={() => void enregistrer(true)}>Mettre en ligne et obtenir mon lien</button>
+          )}
+          {lien && <p>Votre lien : <a href={lien} target="_blank" rel="noreferrer">{lien}</a></p>}
           <button type="button" className="principal" onClick={() => telecharger("nayora.html", html, "text/html")}>Télécharger la création</button>
           {creation.brief.plan === "prestige" && !estVisuel(creation.brief.format) && (
             <button type="button" onClick={() => telecharger("nayora.doc", html, "application/msword")}>Télécharger pour Word</button>
           )}
+        </section>
+      )}
+
+      {anciennes.length > 0 && (
+        <section className="apercu">
+          <h2>Mes créations</h2>
+          {anciennes.map((a) => (
+            <button type="button" key={a.id} onClick={() => void reprendre(a.id)}>
+              {a.titre} · {new Date(a.date).toLocaleDateString("fr-FR")}
+            </button>
+          ))}
         </section>
       )}
     </main>

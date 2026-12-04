@@ -20,4 +20,5 @@ body{margin:0;background:#0a0b10}
 .creer .filigrane{position:absolute;inset:0;display:grid;place-items:center;font:700 clamp(50px,14vw,110px) Georgia;opacity:.09;rotate:-24deg;pointer-events:none}
 .creer iframe{width:100%;height:70vh;border:0;border-radius:12px;background:#fff}
 .creer button:disabled{opacity:.6}
+.creer a{color:#d6b25e;word-break:break-all}
 `;
