@@ -5,7 +5,7 @@ CREATE TABLE "commandes" (
   "payee" BOOLEAN NOT NULL DEFAULT false,
   "utilisees" INTEGER NOT NULL DEFAULT 0,
   "brouillon" BOOLEAN NOT NULL DEFAULT false,
-  "transactionIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
+  "transactionIds" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
   "payeeAt" TIMESTAMP(3),
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "commandes_pkey" PRIMARY KEY ("id")

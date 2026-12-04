@@ -180,7 +180,10 @@ DECLARE
     'projects','assets','brand_kits','invitations','api_keys','document_analyses',
     'ai_jobs','qr_codes','comments','export_jobs','audit_logs','subscriptions',
     'usage_records','pages','page_elements','asset_renditions','publications',
-    'project_versions','analytics_sessions','analytics_events'
+    'project_versions','analytics_sessions','analytics_events',
+    -- `commandes` (migration 20261204170000) : portée utilisateur, pas organisation.
+    -- Tous les accès passent par withUser(), qui pose app.current_user_id.
+    'commandes'
   ];
 BEGIN
   FOREACH t IN ARRAY tables LOOP
