@@ -7,7 +7,7 @@ import { CSS } from "./styles";
 const CLE = "nayora-brief";
 const VIDE: Brief = { plan: "essentiel", format: "flyer", marque: "", contenu: "", whatsapp: "", lien: "" };
 
-export function CreerForm() {
+export function CreerForm({ paiementOuvert }: { paiementOuvert: boolean }) {
   const [brief, setBrief] = useState<Brief>(VIDE);
   const [erreurs, setErreurs] = useState<string[]>([]);
   const [garde, setGarde] = useState(false);
@@ -29,6 +29,20 @@ export function CreerForm() {
       if (!formatsDuPlan(suite.plan).includes(suite.format)) return { ...suite, format: "flyer" };
       return suite;
     });
+  }
+
+  // Bouton visible seulement quand le serveur a ouvert le paiement (test en bac à sable).
+  async function payer() {
+    setErreurs([]);
+    try {
+      const res = await fetch("/api/commandes", { method: "POST", body: JSON.stringify({ plan: brief.plan }) });
+      if (res.status === 401) return window.location.assign("/connexion");
+      const data = (await res.json()) as { url?: string };
+      if (!data.url) throw new Error();
+      window.location.assign(data.url);
+    } catch {
+      setErreurs(["Le paiement est indisponible pour le moment."]);
+    }
   }
 
   function envoyer(e: FormEvent) {
@@ -84,7 +98,11 @@ export function CreerForm() {
         <div role="alert">{erreurs.map((m) => <p className="erreur" key={m}>{m}</p>)}</div>
         <button type="submit" className="principal">Enregistrer mon brouillon</button>
         <p role="status">{garde ? "Brouillon enregistré sur cet appareil." : ""}</p>
-        <p className="avis">La génération et le paiement ne sont pas encore ouverts. Rien n&apos;est envoyé ni facturé.</p>
+        {paiementOuvert ? (
+          <button type="button" className="principal" onClick={payer}>Payer {PLANS[brief.plan].prixFcfa.toLocaleString("fr-FR")} FCFA</button>
+        ) : (
+          <p className="avis">La génération et le paiement ne sont pas encore ouverts. Rien n&apos;est envoyé ni facturé.</p>
+        )}
       </form>
     </main>
   );
