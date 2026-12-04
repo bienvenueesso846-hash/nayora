@@ -1098,3 +1098,18 @@ model Commande {
   @@index([userId, createdAt])
   @@map("commandes")
 }
+
+/// Création conservée en ligne : retrouvable sur un autre appareil et publiable par lien.
+model Creation {
+  id         String   @id
+  userId     String
+  commandeId String
+  brief      Json
+  contenu    Json
+  photos     String[] @default([])
+  publie     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@map("creations")
+}

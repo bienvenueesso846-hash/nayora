@@ -2,6 +2,7 @@ import { withUser } from "@/lib/db/prisma";
 import { generateJson } from "@/lib/ai/provider";
 import { consigne, normaliser, type Contenu } from "@/modules/commande/domain/contenu";
 import { PLANS, type Brief } from "@/modules/commande/domain/offre";
+import { archiver } from "./archive";
 import { sceller } from "./jeton";
 
 export class PaiementRequisError extends Error {}
@@ -35,7 +36,7 @@ async function rendreCredit(userId: string, r: { id: string; payee: boolean }) {
   );
 }
 
-export async function creerContenu(userId: string, brief: Brief): Promise<{ jeton: string; contenu: Contenu; ouvert: boolean }> {
+export async function creerContenu(userId: string, brief: Brief): Promise<{ id: string | null; jeton: string; contenu: Contenu; ouvert: boolean }> {
   const reservation = await reserver(userId, brief.plan);
   try {
     const reponse = await generateJson(
@@ -44,11 +45,19 @@ export async function creerContenu(userId: string, brief: Brief): Promise<{ jeto
       { maxTokens: 6000, temperature: 0.6, signal: AbortSignal.timeout(50_000) },
     );
     const contenu = normaliser(JSON.parse(reponse.text));
-    return { contenu, ouvert: reservation.payee, jeton: sceller({ userId, commandeId: reservation.id, contenu }) };
+    const id = await archiver(userId, reservation.id, brief, contenu);
+    return { id, contenu, ouvert: reservation.payee, jeton: sceller({ userId, commandeId: reservation.id, contenu }) };
   } catch (error) {
     await rendreCredit(userId, reservation);
     throw error;
   }
+}
+
+/** Un crédit payé disponible, ou l'unique brouillon encore libre. */
+export async function peutGenerer(userId: string, plan: Brief["plan"]): Promise<boolean> {
+  const commandes = await withUser(userId, (db) => db.commande.findMany({ where: { userId, plan } }));
+  if (commandes.some((c) => c.payee && c.utilisees < PLANS[plan].creations)) return true;
+  return !commandes.some((c) => !c.payee && c.brouillon);
 }
 
 export async function estPayee(userId: string, commandeId: string): Promise<boolean> {
