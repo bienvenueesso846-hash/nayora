@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { estTesteur } from "@/modules/commande/domain/testeur";
 import { getSessionUser } from "@/lib/auth/session";
 import { generateJson, LlmRequestError } from "@/lib/ai/provider";
 import { MORCEAU_MOTS } from "@/modules/commande/domain/long";
@@ -20,7 +21,7 @@ export async function POST(request: Request) {
   if (!Object.hasOwn(PLANS, plan) || !morceau || compterMots(morceau) > MORCEAU_MOTS || morceau.length > 40_000) {
     return erreur("Partie de texte invalide.", 400);
   }
-  if (!(await peutGenerer(user.id, plan as PlanId))) return erreur("Payez votre aperçu pour continuer à créer.", 402);
+  if (!(await peutGenerer(user.id, plan as PlanId, estTesteur(user.email, process.env.EMAILS_TEST)))) return erreur("Payez votre aperçu pour continuer à créer.", 402);
 
   try {
     const r = await generateJson(

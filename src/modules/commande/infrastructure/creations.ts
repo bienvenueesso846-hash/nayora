@@ -4,6 +4,7 @@ import { consigne, normaliser, type Contenu } from "@/modules/commande/domain/co
 import { PLANS, type Brief } from "@/modules/commande/domain/offre";
 import { archiver } from "./archive";
 import { sceller } from "./jeton";
+import { COMMANDE_TEST } from "@/modules/commande/domain/testeur";
 
 export class PaiementRequisError extends Error {}
 
@@ -36,8 +37,9 @@ async function rendreCredit(userId: string, r: { id: string; payee: boolean }) {
   );
 }
 
-export async function creerContenu(userId: string, brief: Brief): Promise<{ id: string | null; jeton: string; contenu: Contenu; ouvert: boolean }> {
-  const reservation = await reserver(userId, brief.plan);
+export async function creerContenu(userId: string, brief: Brief, testeur = false): Promise<{ id: string | null; jeton: string; contenu: Contenu; ouvert: boolean }> {
+  // Un testeur ne consomme aucun crédit et n'écrit aucune commande.
+  const reservation = testeur ? { id: COMMANDE_TEST, payee: true } : await reserver(userId, brief.plan);
   try {
     const reponse = await generateJson(
       consigne(brief.format),
@@ -48,19 +50,22 @@ export async function creerContenu(userId: string, brief: Brief): Promise<{ id: 
     const id = await archiver(userId, reservation.id, brief, contenu);
     return { id, contenu, ouvert: reservation.payee, jeton: sceller({ userId, commandeId: reservation.id, contenu }) };
   } catch (error) {
-    await rendreCredit(userId, reservation);
+    if (!testeur) await rendreCredit(userId, reservation);
     throw error;
   }
 }
 
 /** Un crédit payé disponible, ou l'unique brouillon encore libre. */
-export async function peutGenerer(userId: string, plan: Brief["plan"]): Promise<boolean> {
+export async function peutGenerer(userId: string, plan: Brief["plan"], testeur = false): Promise<boolean> {
+  if (testeur) return true;
   const commandes = await withUser(userId, (db) => db.commande.findMany({ where: { userId, plan } }));
   if (commandes.some((c) => c.payee && c.utilisees < PLANS[plan].creations)) return true;
   return !commandes.some((c) => !c.payee && c.brouillon);
 }
 
-export async function estPayee(userId: string, commandeId: string): Promise<boolean> {
+export async function estPayee(userId: string, commandeId: string, testeur = false): Promise<boolean> {
+  // Le droit de test est revérifié à chaque ouverture : retirer l'adresse le retire.
+  if (commandeId === COMMANDE_TEST) return testeur;
   const c = await withUser(userId, (db) => db.commande.findFirst({ where: { id: commandeId, userId, payee: true } }));
   return Boolean(c);
 }

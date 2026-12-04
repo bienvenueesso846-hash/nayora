@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { estTesteur } from "@/modules/commande/domain/testeur";
 import { getSessionUser } from "@/lib/auth/session";
 import { LlmNotConfiguredError, LlmRequestError } from "@/lib/ai/provider";
 import { FORMATS, PLANS, validerBrief, type Brief } from "@/modules/commande/domain/offre";
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
   if (problemes.length) return erreur(problemes.join(" "), 400);
 
   try {
-    const r = await creerContenu(user.id, brief);
+    const r = await creerContenu(user.id, brief, estTesteur(user.email, process.env.EMAILS_TEST));
     // Avant paiement : seuls le titre et le sommaire quittent le serveur en clair.
     const apercu = { titre: r.contenu.titre, accroche: r.contenu.accroche, sommaire: r.contenu.blocs.map((x) => x.titre) };
     return NextResponse.json({ id: r.id, jeton: r.jeton, apercu, contenu: r.ouvert ? r.contenu : null });
