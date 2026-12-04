@@ -148,12 +148,12 @@ export function Landing() {
                 <p className="prix">{plan.prix}<small> FCFA</small></p>
                 <p className="credits">{plan.creations} créations incluses</p>
                 <ul>{plan.lignes.map((l) => <li key={l}>{l}</li>)}</ul>
-                <a className={plan.phare ? "btn" : "btn sombre"} href="/inscription">Choisir {plan.nom}</a>
+                <a className={plan.phare ? "btn" : "btn sombre"} href={`/creer?plan=${plan.nom.toLowerCase()}`}>Choisir {plan.nom}</a>
               </article>
             ))}
           </div>
           {!VENTE_OUVERTE && (
-            <p className="avis">Lancement en préparation : le paiement n&apos;est pas encore ouvert et ces fonctions arrivent progressivement. La création de compte ne coûte rien.</p>
+            <p className="avis">Première version : certaines fonctions listées (animations, avatars, liens hébergés, export Word complet) arrivent progressivement.</p>
           )}
         </div>
       </section>

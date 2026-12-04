@@ -1,0 +1,39 @@
+import { NextResponse } from "next/server";
+import { getSessionUser } from "@/lib/auth/session";
+import { LlmNotConfiguredError, LlmRequestError } from "@/lib/ai/provider";
+import { FORMATS, PLANS, validerBrief, type Brief } from "@/modules/commande/domain/offre";
+import { creerContenu, PaiementRequisError } from "@/modules/commande/infrastructure/creations";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+const erreur = (message: string, status: number) => NextResponse.json({ message }, { status });
+
+export async function POST(request: Request) {
+  const user = await getSessionUser();
+  if (!user) return erreur("Connectez-vous pour créer.", 401);
+
+  const b = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const s = (v: unknown) => (typeof v === "string" ? v : "");
+  const brief = { plan: s(b?.plan), format: s(b?.format), marque: s(b?.marque), contenu: s(b?.contenu), whatsapp: s(b?.whatsapp), lien: s(b?.lien) } as Brief;
+  if (!Object.hasOwn(PLANS, brief.plan) || !Object.hasOwn(FORMATS, brief.format)) return erreur("Choisissez un plan et une création.", 400);
+  const problemes = validerBrief(brief);
+  if (problemes.length) return erreur(problemes.join(" "), 400);
+
+  try {
+    const r = await creerContenu(user.id, brief);
+    // Avant paiement : seuls le titre et le sommaire quittent le serveur en clair.
+    const apercu = { titre: r.contenu.titre, accroche: r.contenu.accroche, sommaire: r.contenu.blocs.map((x) => x.titre) };
+    return NextResponse.json({ jeton: r.jeton, apercu, contenu: r.ouvert ? r.contenu : null });
+  } catch (error) {
+    if (error instanceof PaiementRequisError) return erreur("Votre aperçu attend déjà : payez pour l'ouvrir et continuer à créer.", 402);
+    console.error("[creation]", error);
+    if (error instanceof LlmNotConfiguredError) return erreur("L'IA n'est pas configurée (GROQ_API_KEY).", 503);
+    if (error instanceof LlmRequestError && (error.status === 413 || error.status === 429)) {
+      return erreur("Texte trop long ou IA saturée. Raccourcissez le texte ou réessayez dans une minute.", 429);
+    }
+    if (error instanceof LlmRequestError) return erreur(`L'IA a refusé la demande (code ${error.status}).`, 502);
+    return erreur("La création a échoué. Réessayez ; votre crédit n'a pas été retiré.", 500);
+  }
+}

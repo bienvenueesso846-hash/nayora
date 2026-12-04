@@ -15,4 +15,9 @@ body{margin:0;background:#0a0b10}
 .creer .principal{width:100%;text-align:center;background:linear-gradient(110deg,#d6b25e,#f6dfa0);color:#17130a;font-weight:700;border:0;border-radius:99px}
 .creer .erreur{color:#ff9d8c;margin:6px 0}
 .creer .avis{font-size:13px;opacity:.65;text-align:center}
+.creer .apercu,.creer .resultat{position:relative;margin-top:30px;border:1px solid #d6b25e;border-radius:18px;padding:20px;overflow:hidden}
+.creer .apercu button,.creer .resultat button{width:100%;margin-top:10px;text-align:center}
+.creer .filigrane{position:absolute;inset:0;display:grid;place-items:center;font:700 clamp(50px,14vw,110px) Georgia;opacity:.09;rotate:-24deg;pointer-events:none}
+.creer iframe{width:100%;height:70vh;border:0;border-radius:12px;background:#fff}
+.creer button:disabled{opacity:.6}
 `;

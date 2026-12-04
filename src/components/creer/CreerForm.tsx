@@ -1,71 +1,150 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import type { Contenu } from "@/modules/commande/domain/contenu";
 import { FORMATS, MOTS_MAX, PLANS, compterMots, formatsDuPlan, validerBrief, type Brief, type PlanId } from "@/modules/commande/domain/offre";
+import { estVisuel, rendre } from "@/modules/commande/domain/rendu";
 import { CSS } from "./styles";
 
-const CLE = "nayora-brief";
+const CLE = "nayora-creation";
 const VIDE: Brief = { plan: "essentiel", format: "flyer", marque: "", contenu: "", whatsapp: "", lien: "" };
+
+interface Creation {
+  jeton: string;
+  brief: Brief;
+  photos: string[];
+  apercu: { titre: string; accroche: string; sommaire: string[] };
+  contenu: Contenu | null;
+}
+
+/** Réduit la photo sur l'appareil : rien n'est envoyé au serveur. */
+async function reduire(fichier: File): Promise<string> {
+  const image = await createImageBitmap(fichier);
+  const echelle = Math.min(1, 1000 / Math.max(image.width, image.height));
+  const toile = document.createElement("canvas");
+  toile.width = Math.round(image.width * echelle);
+  toile.height = Math.round(image.height * echelle);
+  toile.getContext("2d")?.drawImage(image, 0, 0, toile.width, toile.height);
+  return toile.toDataURL("image/jpeg", 0.78);
+}
+
+function telecharger(nom: string, html: string, type: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([html], { type }));
+  a.download = nom;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+async function api<T>(url: string, corps: unknown): Promise<T> {
+  const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corps) });
+  if (res.status === 401) {
+    window.location.assign("/connexion");
+    throw new Error("Connectez-vous.");
+  }
+  const data = (await res.json().catch(() => ({}))) as T & { message?: string; error?: string };
+  if (!res.ok) throw new Error(data.message ?? "Service indisponible pour le moment. Réessayez.");
+  return data;
+}
 
 export function CreerForm({ paiementOuvert }: { paiementOuvert: boolean }) {
   const [brief, setBrief] = useState<Brief>(VIDE);
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [creation, setCreation] = useState<Creation | null>(null);
   const [erreurs, setErreurs] = useState<string[]>([]);
-  const [garde, setGarde] = useState(false);
+  const [info, setInfo] = useState("");
+  const [occupe, setOccupe] = useState(false);
 
-  // Confort local seulement : le brouillon reste sur cet appareil.
-  useEffect(() => {
+  const garder = useCallback((c: Creation) => {
+    setCreation(c);
     try {
-      const sauve = JSON.parse(localStorage.getItem(CLE) ?? "null") as Brief | null;
-      if (sauve && sauve.plan in PLANS && sauve.format in FORMATS) setBrief({ ...VIDE, ...sauve });
+      localStorage.setItem(CLE, JSON.stringify(c));
     } catch {
-      // Stockage indisponible : on repart d'un formulaire vide.
+      setInfo("Cet appareil ne peut pas mémoriser la création : gardez cette page ouverte.");
     }
   }, []);
 
+  const ouvrir = useCallback(async (c: Creation) => {
+    try {
+      const r = await api<{ contenu: Contenu }>("/api/creations/ouvrir", { jeton: c.jeton });
+      garder({ ...c, contenu: r.contenu });
+      setInfo("Paiement confirmé : votre création est ouverte.");
+    } catch (e) {
+      setErreurs([e instanceof Error ? e.message : "Ouverture impossible."]);
+    }
+  }, [garder]);
+
+  // Au retour du paiement, la création mémorisée s'ouvre toute seule.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const voulu = params.get("plan");
+    if (voulu === "essentiel" || voulu === "prestige") setBrief((b) => ({ ...b, plan: voulu }));
+    try {
+      const c = JSON.parse(localStorage.getItem(CLE) ?? "null") as Creation | null;
+      if (!c?.jeton) return;
+      setCreation(c);
+      setBrief(c.brief);
+      setPhotos(c.photos);
+      if (!c.contenu && params.has("paiement")) void ouvrir(c);
+    } catch {
+      // Stockage indisponible ou illisible : formulaire vide.
+    }
+  }, [ouvrir]);
+
   function changer(patch: Partial<Brief>) {
-    setGarde(false);
     setBrief((b) => {
       const suite = { ...b, ...patch };
-      if (!formatsDuPlan(suite.plan).includes(suite.format)) return { ...suite, format: "flyer" };
-      return suite;
+      return formatsDuPlan(suite.plan).includes(suite.format) ? suite : { ...suite, format: "flyer" };
     });
   }
 
-  // Bouton visible seulement quand le serveur a ouvert le paiement (test en bac à sable).
-  async function payer() {
-    setErreurs([]);
+  async function ajouterPhotos(e: ChangeEvent<HTMLInputElement>) {
+    const fichiers = [...(e.target.files ?? [])].slice(0, 4);
     try {
-      const res = await fetch("/api/commandes", { method: "POST", body: JSON.stringify({ plan: brief.plan }) });
-      if (res.status === 401) return window.location.assign("/connexion");
-      const data = (await res.json()) as { url?: string };
-      if (!data.url) throw new Error();
-      window.location.assign(data.url);
+      setPhotos(await Promise.all(fichiers.map(reduire)));
     } catch {
-      setErreurs(["Le paiement est indisponible pour le moment."]);
+      setErreurs(["Une photo est illisible. Utilisez des images JPG ou PNG."]);
     }
   }
 
-  function envoyer(e: FormEvent) {
+  async function creer(e: FormEvent) {
     e.preventDefault();
     const liste = validerBrief(brief);
     setErreurs(liste);
+    setInfo("");
     if (liste.length) return;
+    setOccupe(true);
     try {
-      localStorage.setItem(CLE, JSON.stringify(brief));
-      setGarde(true);
-    } catch {
-      setErreurs(["Impossible d'enregistrer le brouillon sur cet appareil."]);
+      const r = await api<Pick<Creation, "jeton" | "apercu" | "contenu">>("/api/creations", brief);
+      garder({ ...r, brief, photos });
+    } catch (err) {
+      setErreurs([err instanceof Error ? err.message : "La création a échoué."]);
+    } finally {
+      setOccupe(false);
+    }
+  }
+
+  async function payer() {
+    setErreurs([]);
+    try {
+      const r = await api<{ url: string }>("/api/commandes", { plan: brief.plan });
+      window.location.assign(r.url);
+    } catch (e) {
+      setErreurs([e instanceof Error ? e.message : "Paiement indisponible."]);
     }
   }
 
   const mots = compterMots(brief.contenu);
+  const html = creation?.contenu
+    ? rendre(creation.contenu, { ...creation.brief, photos: creation.photos })
+    : null;
 
   return (
     <main className="creer">
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <a href="/" className="retour">← NAYORA</a>
       <h1>Que voulez-vous créer ?</h1>
-      <form onSubmit={envoyer} noValidate>
+      <form onSubmit={creer} noValidate>
         <fieldset>
           <legend>1. Votre plan</legend>
           <div className="grille">
@@ -92,18 +171,42 @@ export function CreerForm({ paiementOuvert }: { paiementOuvert: boolean }) {
           <label>Marque ou activité<input value={brief.marque} maxLength={80} onChange={(e) => changer({ marque: e.target.value })} /></label>
           <label>Votre besoin ou votre texte<textarea rows={8} value={brief.contenu} onChange={(e) => changer({ contenu: e.target.value })} /></label>
           <small>{mots.toLocaleString("fr-FR")} / {MOTS_MAX.toLocaleString("fr-FR")} mots</small>
-          <label>Numéro WhatsApp (facultatif)<input inputMode="tel" value={brief.whatsapp} onChange={(e) => changer({ whatsapp: e.target.value })} /></label>
+          <label>Vos photos (4 maximum)<input type="file" accept="image/*" multiple onChange={ajouterPhotos} /></label>
+          <label>Numéro WhatsApp avec indicatif (facultatif)<input inputMode="tel" placeholder="228 …" value={brief.whatsapp} onChange={(e) => changer({ whatsapp: e.target.value })} /></label>
           <label>Lien de votre site (facultatif)<input inputMode="url" placeholder="https://" value={brief.lien} onChange={(e) => changer({ lien: e.target.value })} /></label>
         </fieldset>
         <div role="alert">{erreurs.map((m) => <p className="erreur" key={m}>{m}</p>)}</div>
-        <button type="submit" className="principal">Enregistrer mon brouillon</button>
-        <p role="status">{garde ? "Brouillon enregistré sur cet appareil." : ""}</p>
-        {paiementOuvert ? (
-          <button type="button" className="principal" onClick={payer}>Payer {PLANS[brief.plan].prixFcfa.toLocaleString("fr-FR")} FCFA</button>
-        ) : (
-          <p className="avis">La génération et le paiement ne sont pas encore ouverts. Rien n&apos;est envoyé ni facturé.</p>
-        )}
+        <button type="submit" className="principal" disabled={occupe}>{occupe ? "Création en cours…" : "Créer maintenant"}</button>
+        <p role="status">{info}</p>
       </form>
+
+      {creation && !html && (
+        <section className="apercu">
+          <span className="filigrane">APERÇU</span>
+          <h2>{creation.apercu.titre}</h2>
+          <p>{creation.apercu.accroche}</p>
+          <ol>{creation.apercu.sommaire.map((t, i) => <li key={i}>{t}</li>)}</ol>
+          {paiementOuvert ? (
+            <>
+              <button type="button" className="principal" onClick={payer}>Payer {PLANS[creation.brief.plan].prixFcfa.toLocaleString("fr-FR")} FCFA et ouvrir</button>
+              <button type="button" onClick={() => void ouvrir(creation)}>J&apos;ai déjà payé</button>
+            </>
+          ) : (
+            <p className="avis">Le paiement n&apos;est pas encore ouvert.</p>
+          )}
+        </section>
+      )}
+
+      {creation && html && (
+        <section className="resultat">
+          <h2>Votre création</h2>
+          <iframe title="Résultat" srcDoc={html} sandbox="allow-scripts allow-downloads allow-modals allow-forms" />
+          <button type="button" className="principal" onClick={() => telecharger("nayora.html", html, "text/html")}>Télécharger la création</button>
+          {creation.brief.plan === "prestige" && !estVisuel(creation.brief.format) && (
+            <button type="button" onClick={() => telecharger("nayora.doc", html, "application/msword")}>Télécharger pour Word</button>
+          )}
+        </section>
+      )}
     </main>
   );
 }
