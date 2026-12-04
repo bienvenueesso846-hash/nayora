@@ -19,6 +19,11 @@
 generator client {
   provider        = "prisma-client-js"
   previewFeatures = ["postgresqlExtensions", "relationJoins"]
+  // Le build est désormais fabriqué sur le runner Ubuntu de GitHub Actions puis
+  // envoyé tel quel sur AWS Lambda (rhel). Sans ces deux cibles, le client est
+  // généré pour debian uniquement et le moteur est introuvable à l'exécution :
+  // chaque requête échoue en PrismaClientInitializationError, avant Postgres.
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
