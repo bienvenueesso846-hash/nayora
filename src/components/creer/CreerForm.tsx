@@ -210,6 +210,7 @@ export function CreerForm({ paiementOuvert, etat }: { paiementOuvert: boolean; e
       setInfo("");
     } catch (err) {
       setErreurs([err instanceof Error ? err.message : "La création a échoué."]);
+      setInfo("");
     } finally {
       setOccupe(false);
     }
