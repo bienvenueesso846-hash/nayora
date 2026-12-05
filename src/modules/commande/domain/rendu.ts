@@ -50,7 +50,7 @@ function graphe(g: NonNullable<Bloc["graphe"]>): string {
   return `<svg viewBox="0 0 600 260" class="graphe">${dessin}</svg>`;
 }
 
-function section(b: Bloc, photo: string | undefined, rang: number): string {
+function section(b: Bloc, photo: string | undefined, rang: number, decalage: number): string {
   const tableau = b.tableau.length
     ? `<table>${b.tableau.map((l, i) => `<tr>${l.map((c) => (i ? `<td>${echapper(c)}</td>` : `<th>${echapper(c)}</th>`)).join("")}</tr>`).join("")}</table>`
     : "";
@@ -58,7 +58,7 @@ function section(b: Bloc, photo: string | undefined, rang: number): string {
   // Sans photo, un bandeau typographique prend sa place : aucune page ne reste nue.
   const tete = photo
     ? `<figure class="tete"><img src="${photo}" alt=""><b>${numero}</b></figure>`
-    : `<figure class="tete art art${(rang + style.decor) % 3}"><b>${numero}</b></figure>`;
+    : `<figure class="tete art art${(rang + decalage) % 3}"><b>${numero}</b></figure>`;
   return `<section class="article">${tete}<div class="corps"><h2>${echapper(b.titre)}</h2>${b.texte ? `<p class="texte">${echapper(b.texte)}</p>` : ""}${b.points.length ? `<ul>${b.points.map((p, i) => `<li><i>${i + 1}</i><span>${echapper(p)}</span></li>`).join("")}</ul>` : ""}${b.graphe ? graphe(b.graphe) : ""}${tableau}</div></section>`;
 }
 
@@ -103,7 +103,7 @@ export function rendre(c: Contenu, h: Habillage): string {
     const couverture = `<header class="couverture">${photos[0] ? `<img src="${photos[0]}" alt="">` : ""}<div><small>${echapper(h.marque)}</small><h1>${echapper(c.titre)}</h1><p>${echapper(c.accroche)}</p></div></header>`;
     // Une photo une page sur deux au moins, en réutilisant celles du client.
     const reste = photos.slice(1).length ? photos.slice(1) : photos;
-    const sections = c.blocs.map((bloc, i) => section(bloc, h.format !== "pageVente" && (i + style.rythme) % 2 === 0 ? reste[Math.floor(i / 2) % (reste.length || 1)] : undefined, i + 1));
+    const sections = c.blocs.map((bloc, i) => section(bloc, h.format !== "pageVente" && (i + style.rythme) % 2 === 0 ? reste[Math.floor(i / 2) % (reste.length || 1)] : undefined, i + 1, style.decor));
     const dos = `<section class="dos"><small>${echapper(h.marque)}</small><h2>${echapper(c.appel)}</h2>${numero ? `<a class="bouton" href="https://wa.me/${numero}">WhatsApp · ${numero}</a>` : ""}${lien ? `<a class="site" href="${echapper(lien)}">${echapper(lien.replace(/^https?:\/\//i, ""))}</a>` : ""}</section>`;
     if (estLivre(h.format, h.plan)) {
       const sommaire = `<section class="table-matieres"><h2>Sommaire</h2><ol class="sommaire">${c.blocs.map((x) => `<li>${echapper(x.titre)}</li>`).join("")}</ol></section>`;
