@@ -10,10 +10,14 @@ export const dynamic = "force-dynamic";
 export default async function RegisterPage({
   searchParams,
 }: {
-  searchParams: { error?: string; name?: string; email?: string; org?: string };
+  searchParams: { error?: string; name?: string; email?: string; org?: string; plan?: string };
 }) {
+  // Le plan choisi sur l'accueil suit le client jusqu'à la page de création.
+  const plan = searchParams.plan === "essentiel" || searchParams.plan === "prestige" ? searchParams.plan : null;
+  const suite = plan ? `/creer?plan=${plan}` : "/creer";
+  const query = plan ? `?plan=${plan}` : "";
   const current = await getSessionUser();
-  if (current) redirect("/creer");
+  if (current) redirect(suite);
 
   async function createAccount(formData: FormData) {
     "use server";
@@ -30,11 +34,12 @@ export default async function RegisterPage({
         name,
         email,
         org: organizationName,
+        ...(plan ? { plan } : {}),
       });
       redirect(`/inscription?${params.toString()}`);
     }
 
-    await signIn("credentials", { email, password, redirectTo: "/creer" });
+    await signIn("credentials", { email, password, redirectTo: suite });
   }
 
   const messages: Record<string, string> = {
@@ -129,7 +134,7 @@ export default async function RegisterPage({
       <p className="mt-6 text-caption text-ink-600">
         Déjà client ?{" "}
         <Link
-          href="/connexion"
+          href={`/connexion${query}`}
           className="font-medium text-ink-950 underline decoration-brass-500 decoration-2 underline-offset-4"
         >
           Se connecter
