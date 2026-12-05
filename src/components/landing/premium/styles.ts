@@ -23,8 +23,8 @@ html{scroll-behavior:smooth}
 .sur{font-size:12px;letter-spacing:.26em;text-transform:uppercase;color:var(--or);font-weight:700}
 .chapo{font-size:clamp(17px,1.5vw,20px);opacity:.75;max-width:33em;margin-top:18px}
 .centre{text-align:center;display:flex;flex-direction:column;align-items:center}
-.halo{position:absolute;inset:-10% -10% auto;height:90%;pointer-events:none;background:radial-gradient(40% 50% at 75% 40%,#d6b25e33,transparent),radial-gradient(35% 45% at 15% 70%,#1d6b5440,transparent);animation:halo 12s ease-in-out infinite alternate}
-.hero{display:grid;grid-template-columns:1.05fr 1fr;align-items:center;gap:30px;max-width:1280px;margin:0 auto;padding:60px clamp(20px,4vw,48px) 70px;min-height:calc(100svh - 70px)}
+.halo{position:absolute;inset:-10% -10% auto;height:110%;pointer-events:none;background:radial-gradient(40% 50% at 75% 40%,#d6b25e33,transparent),radial-gradient(35% 45% at 15% 70%,#1d6b5440,transparent);animation:halo 12s ease-in-out infinite alternate}
+.hero{display:grid;grid-template-columns:1.05fr 1fr;align-items:center;gap:30px;max-width:1280px;margin:0 auto;padding:60px clamp(20px,4vw,48px) 70px;min-height:min(calc(100svh - 70px),760px)}
 .hero-texte{position:relative;z-index:2}.hero h1{margin-top:18px}.hero h1 em{display:block}
 .mot{display:inline-block;animation:monte .9s cubic-bezier(.2,.7,.2,1) both}
 .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
@@ -91,7 +91,7 @@ html{scroll-behavior:smooth}
 .fleche{font-size:30px;color:#8d6a1f;animation:pointe 1.4s ease-in-out infinite alternate}
 .graphes{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:70px;color:#8d6a1f}
 .cadre{height:170px;background:#fff;border-radius:14px;padding:22px;box-shadow:0 24px 44px -30px #0007;display:flex;align-items:center;justify-content:center}
-figcaption{text-align:center;margin-top:12px;color:var(--encre);font:700 17px var(--serif)}
+.ny figcaption{text-align:center;margin-top:12px;color:var(--encre);font:700 17px var(--serif)}
 .schema{gap:5px;font-size:12px}.schema b{border:1.5px solid;border-radius:8px;padding:8px;color:var(--encre)}
 .puces{list-style:none;margin-top:20px}.puces li{padding:13px 0;border-bottom:1px solid #ffffff1c}.puces li:before{content:"✦";color:var(--or);margin-right:12px}
 .ny .centre>.tel{margin:0 auto}
