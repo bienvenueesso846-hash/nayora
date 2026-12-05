@@ -15,10 +15,14 @@ const ERRORS: Record<string, string> = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: { error?: string };
+  searchParams: { error?: string; plan?: string };
 }) {
+  // Le plan choisi sur l'accueil suit le client jusqu'à la page de création.
+  const plan = searchParams.plan === "essentiel" || searchParams.plan === "prestige" ? searchParams.plan : null;
+  const suite = plan ? `/creer?plan=${plan}` : "/creer";
+  const query = plan ? `?plan=${plan}` : "";
   const user = await getSessionUser();
-  if (user) redirect("/creer");
+  if (user) redirect(suite);
 
   async function authenticate(formData: FormData) {
     "use server";
@@ -26,10 +30,10 @@ export default async function LoginPage({
     const password = String(formData.get("password") ?? "");
 
     try {
-      await signIn("credentials", { email, password, redirectTo: "/creer" });
+      await signIn("credentials", { email, password, redirectTo: suite });
     } catch (error) {
       if (error instanceof AuthError) {
-        redirect("/connexion?error=credentials");
+        redirect(`/connexion?error=credentials${plan ? `&plan=${plan}` : ""}`);
       }
       throw error;
     }
@@ -93,7 +97,7 @@ export default async function LoginPage({
 
       <p className="mt-6 text-caption text-ink-600">
         Pas encore d'atelier ?{" "}
-        <Link href="/inscription" className="font-medium text-ink-950 underline decoration-brass-500 decoration-2 underline-offset-4">
+        <Link href={`/inscription${query}`} className="font-medium text-ink-950 underline decoration-brass-500 decoration-2 underline-offset-4">
           Créer un compte
         </Link>
       </p>
