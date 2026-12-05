@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } fr
 import type { Contenu } from "@/modules/commande/domain/contenu";
 import { FORMATS, MOTS_MAX, PLANS, compterMots, formatsDuPlan, validerBrief, type Brief, type PlanId } from "@/modules/commande/domain/offre";
 import { SEUIL_MOTS, decouper } from "@/modules/commande/domain/long";
+import { documentWord } from "@/modules/commande/domain/mot";
 import { estVisuel, rendre } from "@/modules/commande/domain/rendu";
 import { CSS } from "./styles";
 
@@ -305,7 +306,7 @@ export function CreerForm({ paiementOuvert, etat }: { paiementOuvert: boolean; e
           {lien && <p>Votre lien : <a href={lien} target="_blank" rel="noreferrer">{lien}</a></p>}
           <button type="button" className="principal" onClick={() => telecharger("nayora.html", html, "text/html")}>Télécharger la création</button>
           {creation.brief.plan === "prestige" && !estVisuel(creation.brief.format) && (
-            <button type="button" onClick={() => telecharger("nayora.doc", html, "application/msword")}>Télécharger pour Word</button>
+            <button type="button" onClick={() => creation.contenu && telecharger("nayora.doc", documentWord(creation.contenu, { ...creation.brief, photos: creation.photos }), "application/msword")}>Télécharger pour Word</button>
           )}
         </section>
       )}
