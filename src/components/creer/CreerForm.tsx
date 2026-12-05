@@ -124,7 +124,7 @@ export function CreerForm({ paiementOuvert, etat }: { paiementOuvert: boolean; e
     if (!creation?.id) return setErreurs(["La sauvegarde en ligne n'est pas encore disponible pour cette création."]);
     setErreurs([]);
     try {
-      const r = await api<{ chemin: string | null }>(`/api/creations/${creation.id}`, { photos: creation.photos, publier });
+      const r = await api<{ chemin: string | null }>(`/api/creations/${creation.id}`, { photos: creation.photos, publier, graine: creation.contenu?.graine });
       if (r.chemin) setLien(window.location.origin + r.chemin);
       else setInfo("Création et photos sauvegardées en ligne.");
     } catch (e) {
@@ -299,6 +299,13 @@ export function CreerForm({ paiementOuvert, etat }: { paiementOuvert: boolean; e
         <section className="resultat">
           <h2>Votre création</h2>
           <iframe title="Résultat" srcDoc={html} sandbox="allow-scripts allow-downloads allow-modals allow-forms" />
+          <button
+            type="button"
+            className="principal"
+            onClick={() => creation.contenu && (setLien(""), garder({ ...creation, contenu: { ...creation.contenu, graine: 1 + Math.floor(Math.random() * 2_000_000_000) } }))}
+          >
+            ✨ Essayer un autre style
+          </button>
           <button type="button" onClick={() => void enregistrer(false)}>Sauvegarder en ligne</button>
           {creation.brief.plan === "prestige" && ["pageVente", "magazine"].includes(creation.brief.format) && (
             <button type="button" onClick={() => void enregistrer(true)}>Mettre en ligne et obtenir mon lien</button>

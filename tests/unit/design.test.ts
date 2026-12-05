@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ajuster } from "@/modules/commande/domain/base";
 import { normaliser } from "@/modules/commande/domain/contenu";
 import { documentWord } from "@/modules/commande/domain/mot";
+import { rendre } from "@/modules/commande/domain/rendu";
 
 describe("design", () => {
   it("réduit le corps pour garder tout le texte", () => {
@@ -20,5 +21,15 @@ describe("design", () => {
     const doc = documentWord(c, { marque: "M", whatsapp: "", lien: "", photos: ["data:image/jpeg;base64,AAAA"] });
     expect(doc).toContain("multipart/related");
     expect(doc).toContain("photo0.jpg");
+  });
+});
+
+describe("unicité", () => {
+  const c = normaliser({ titre: "Même texte", blocs: [{ titre: "A", points: ["x"] }] });
+  const h = { format: "flyer", marque: "M", whatsapp: "", lien: "", photos: [] };
+
+  it("deux graines donnent deux designs, une même graine le même", () => {
+    expect(rendre({ ...c, graine: 7 }, h)).toBe(rendre({ ...c, graine: 7 }, h));
+    expect(new Set(Array.from({ length: 40 }, (_, i) => rendre({ ...c, graine: i + 1 }, h))).size).toBe(40);
   });
 });

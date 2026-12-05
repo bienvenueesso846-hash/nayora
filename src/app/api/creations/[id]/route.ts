@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { estTesteur } from "@/modules/commande/domain/testeur";
 import { getSessionUser } from "@/lib/auth/session";
 import type { Contenu } from "@/modules/commande/domain/contenu";
@@ -39,7 +40,7 @@ export async function POST(request: Request, { params }: Params) {
   if (!c) return erreur("Création introuvable.", 404);
   if (!(await estPayee(user.id, c.commandeId, estTesteur(user.email, process.env.EMAILS_TEST)))) return erreur("Paiement non confirmé.", 402);
 
-  const corps = (await request.json().catch(() => null)) as { photos?: unknown; publier?: unknown } | null;
+  const corps = (await request.json().catch(() => null)) as { photos?: unknown; publier?: unknown; graine?: unknown } | null;
   const photos = Array.isArray(corps?.photos)
     ? corps.photos.filter((p): p is string => typeof p === "string" && p.startsWith("data:image/") && p.length < 900_000).slice(0, 4)
     : undefined;
@@ -48,6 +49,9 @@ export async function POST(request: Request, { params }: Params) {
   if (publier && !(brief.plan === "prestige" && ["pageVente", "magazine"].includes(brief.format))) {
     return erreur("Le lien en ligne est réservé à la page de vente et au magazine du plan Prestige.", 403);
   }
-  await modifier(user.id, c.id, { ...(photos?.length ? { photos } : {}), ...(publier ? { publie: true } : {}) });
+  // Le style choisi par le client doit être celui de la page mise en ligne.
+  const graine = typeof corps?.graine === "number" && Number.isSafeInteger(corps.graine) ? corps.graine : undefined;
+  const contenu = graine === undefined ? undefined : { ...(c.contenu as Record<string, Prisma.JsonValue>), graine };
+  await modifier(user.id, c.id, { ...(contenu ? { contenu: contenu as Prisma.InputJsonValue } : {}), ...(photos?.length ? { photos } : {}), ...(publier ? { publie: true } : {}) });
   return NextResponse.json({ chemin: publier ? `/c/${c.id}` : null });
 }

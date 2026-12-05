@@ -13,6 +13,8 @@ export interface Contenu {
   readonly accroche: string;
   readonly appel: string;
   readonly blocs: Bloc[];
+  /** Choisit le design ; absente des anciennes créations. */
+  readonly graine?: number;
 }
 
 const txt = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
