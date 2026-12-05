@@ -2,8 +2,9 @@
  * Document Word au format MHTML : Word y lit les images (jointes en parties),
  * ce qu'il ne fait pas avec une page web ordinaire renommée en .doc.
  */
-import { echapper, palette, photosSures } from "./base";
+import { echapper, photosSures } from "./base";
 import type { Contenu } from "./contenu";
+import { graineDe, styleDe } from "./style";
 
 function base64(texte: string): string {
   let binaire = "";
@@ -14,14 +15,15 @@ function base64(texte: string): string {
 const couper = (s: string) => s.replace(/.{76}/g, "$&\r\n");
 
 export function documentWord(c: Contenu, h: { marque: string; whatsapp: string; lien: string; photos: string[] }): string {
-  const [fond, , accent] = palette(h.marque);
+  const style = styleDe(c.graine ?? graineDe(h.marque + c.titre));
+  const [fond, , accent] = style.couleurs;
   const photos = photosSures(h.photos);
   const img = (i: number) => (photos[i] ? `<p align="center"><img width="600" src="photo${i}.jpg"></p>` : "");
   const numero = h.whatsapp.replace(/\D/g, "");
   const lien = /^https?:\/\//i.test(h.lien.trim()) ? h.lien.trim() : "";
   const tableau = (l: string[][]) =>
     `<table width="100%" cellpadding="8" cellspacing="0" style="border-collapse:collapse">${l.map((r, i) => `<tr>${r.map((v) => `<td style="border:1px solid #cccccc${i ? "" : `;background:${fond};color:#ffffff;font-weight:bold`}">${echapper(v)}</td>`).join("")}</tr>`).join("")}</table>`;
-  const titreStyle = `font-family:Georgia;color:${fond}`;
+  const titreStyle = `font-family:${style.police.titre},Georgia;color:${fond}`;
   const corps = c.blocs.map((b, i) =>
     `<h2 style="${titreStyle};border-bottom:3px solid ${accent}">${echapper(b.titre)}</h2>${img(i + 1)}<p>${echapper(b.texte)}</p>${b.points.length ? `<ul>${b.points.map((p) => `<li>${echapper(p)}</li>`).join("")}</ul>` : ""}${b.graphe ? tableau([["Élément", "Valeur"], ...b.graphe.donnees.map((d) => [d.label, String(d.valeur)])]) : ""}${b.tableau.length ? tableau(b.tableau) : ""}`,
   ).join("");

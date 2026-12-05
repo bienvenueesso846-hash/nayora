@@ -38,7 +38,7 @@ export function trouver(userId: string, id: string) {
   return withUser(userId, (db) => db.creation.findFirst({ where: { id, userId } }));
 }
 
-export function modifier(userId: string, id: string, data: { photos?: string[]; publie?: boolean }) {
+export function modifier(userId: string, id: string, data: { photos?: string[]; publie?: boolean; contenu?: Prisma.InputJsonValue }) {
   return withUser(userId, (db) => db.creation.updateMany({ where: { id, userId }, data }));
 }
 

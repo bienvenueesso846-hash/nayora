@@ -1,15 +1,7 @@
 /** Outils partagés par les moteurs de rendu. */
 
-export const PALETTES = [
-  ["#0b2f25", "#f8f2e4", "#f0bc45"], ["#0e1638", "#eef1ff", "#5fd4f5"], ["#2f0f38", "#fdf0fa", "#ff8fb8"],
-  ["#14110b", "#f9f5ec", "#dcb65c"], ["#5f1a0e", "#fff4ec", "#ffc857"],
-] as const;
-
 export const echapper = (s: string): string =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
-
-/** Même marque, mêmes couleurs ; marques différentes, couleurs variées. */
-export const palette = (marque: string) => PALETTES[[...marque].reduce((n, c) => n + c.charCodeAt(0), 0) % PALETTES.length] ?? PALETTES[0];
 
 export const photosSures = (p: string[]) => p.filter((u) => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u));
 
