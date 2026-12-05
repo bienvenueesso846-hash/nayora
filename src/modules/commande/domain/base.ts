@@ -31,11 +31,11 @@ export function ajuster(texte: string, largeur: number, lignesMax: number, max: 
   const plusLong = Math.max(1, ...texte.split(/\s+/).map((m) => m.length));
   for (let taille = max; taille >= min; taille -= 2) {
     const parLigne = Math.floor(largeur / (taille * chasse));
-    const rangs = lignes(texte, parLigne + 1);
+    const rangs = lignes(texte, parLigne);
     if (rangs.length <= lignesMax && plusLong <= parLigne) return { taille, rangs };
   }
   const parLigne = Math.floor(largeur / (min * chasse));
-  const tous = lignes(texte, parLigne + 1).map((l) => (l.length > parLigne ? `${l.slice(0, parLigne - 1)}…` : l));
+  const tous = lignes(texte, parLigne).map((l) => (l.length > parLigne ? `${l.slice(0, parLigne - 1)}…` : l));
   const rangs = tous.slice(0, lignesMax);
   if (tous.length > lignesMax) rangs[rangs.length - 1] = `${(rangs[rangs.length - 1] ?? "").slice(0, parLigne - 2).replace(/[\s,;:.]+\S{0,2}$/, "")}…`;
   return { taille: min, rangs };
