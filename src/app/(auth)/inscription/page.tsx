@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { signIn } from "@/auth";
+import { signIn, signOut } from "@/auth";
 import { getSessionUser } from "@/lib/auth/session";
 import { registerUser } from "@/modules/identity/application/register";
 
@@ -17,7 +17,27 @@ export default async function RegisterPage({
   const suite = plan ? `/creer?plan=${plan}` : "/creer";
   const query = plan ? `?plan=${plan}` : "";
   const current = await getSessionUser();
-  if (current) redirect(suite);
+  // Déjà connecté : on le dit, au lieu de sauter sans explication vers la création.
+  if (current) {
+    async function changerDeCompte() {
+      "use server";
+      await signOut({ redirectTo: `/inscription${query}` });
+    }
+    return (
+      <div>
+        <h1 className="font-display text-[1.9rem] font-bold leading-tight text-ink-950">Vous êtes déjà connecté</h1>
+        <p className="mt-3 text-body text-ink-600">Compte ouvert sur cet appareil : <strong>{current.email}</strong></p>
+        <Link href={suite} className="nayora-button mt-8 block w-full py-2.5 text-center">
+          Continuer vers la création
+        </Link>
+        <form action={changerDeCompte} className="mt-4">
+          <button type="submit" className="w-full py-2.5 text-caption font-medium text-ink-950 underline">
+            Se déconnecter et créer un autre compte
+          </button>
+        </form>
+      </div>
+    );
+  }
 
   async function createAccount(formData: FormData) {
     "use server";
