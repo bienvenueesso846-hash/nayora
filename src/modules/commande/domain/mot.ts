@@ -14,8 +14,8 @@ function base64(texte: string): string {
 
 const couper = (s: string) => s.replace(/.{76}/g, "$&\r\n");
 
-export function documentWord(c: Contenu, h: { marque: string; whatsapp: string; lien: string; photos: string[] }): string {
-  const style = styleDe(c.graine ?? graineDe(h.marque + c.titre));
+export function documentWord(c: Contenu, h: { format?: string; marque: string; whatsapp: string; lien: string; photos: string[] }): string {
+  const style = styleDe(c.graine ?? graineDe(h.marque + c.titre), h.format);
   const [fond, , accent] = style.couleurs;
   const photos = photosSures(h.photos);
   const img = (i: number) => (photos[i] ? `<p align="center"><img width="600" src="photo${i}.jpg"></p>` : "");

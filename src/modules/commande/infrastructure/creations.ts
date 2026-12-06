@@ -2,8 +2,9 @@ import { withUser } from "@/lib/db/prisma";
 import { generateJson } from "@/lib/ai/provider";
 import { consigne, normaliser, type Contenu } from "@/modules/commande/domain/contenu";
 import { PLANS, type Brief } from "@/modules/commande/domain/offre";
-import { archiver } from "./archive";
+import { archiver, modelesRecents } from "./archive";
 import { sceller } from "./jeton";
+import { choisirModele, graineModele } from "@/modules/commande/domain/style";
 import { randomInt } from "node:crypto";
 import { COMMANDE_TEST } from "@/modules/commande/domain/testeur";
 
@@ -47,8 +48,9 @@ export async function creerContenu(userId: string, brief: Brief, testeur = false
       `Marque : ${brief.marque}\n\nTexte du client :\n${brief.contenu}`,
       { maxTokens: 6000, temperature: 0.6, signal: AbortSignal.timeout(50_000) },
     );
-    // La graine tirée ici rend chaque design différent, même à texte identique.
-    const contenu = { ...normaliser(JSON.parse(reponse.text)), graine: randomInt(1, 2 ** 31) };
+    // Le système choisit seul le design : un modèle que les derniers clients de ce type n'ont pas eu.
+    const modele = choisirModele(await modelesRecents(brief.format), randomInt(0, 1_000_000));
+    const contenu = { ...normaliser(JSON.parse(reponse.text)), graine: graineModele(modele) };
     const id = await archiver(userId, reservation.id, brief, contenu);
     return { id, contenu, ouvert: reservation.payee, jeton: sceller({ userId, commandeId: reservation.id, contenu }) };
   } catch (error) {

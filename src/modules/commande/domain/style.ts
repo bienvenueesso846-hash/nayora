@@ -18,11 +18,11 @@ export const PALETTES = [
 export const POLICES = [
   { titre: "Playfair Display", repli: "Georgia,serif", chasse: 0.56, graisse: 700, capitales: false },
   { titre: "Montserrat", repli: "Arial,sans-serif", chasse: 0.66, graisse: 800, capitales: false },
-  { titre: "Oswald", repli: "'Arial Narrow',sans-serif", chasse: 0.6, graisse: 700, capitales: true },
+  { titre: "Oswald", repli: "'Arial Narrow',sans-serif", chasse: 0.68, graisse: 700, capitales: true },
   { titre: "Cormorant Garamond", repli: "Georgia,serif", chasse: 0.52, graisse: 700, capitales: false },
   { titre: "Space Grotesk", repli: "Arial,sans-serif", chasse: 0.62, graisse: 700, capitales: false },
   { titre: "DM Serif Display", repli: "Georgia,serif", chasse: 0.57, graisse: 400, capitales: false },
-  { titre: "Bebas Neue", repli: "'Arial Narrow',sans-serif", chasse: 0.5, graisse: 400, capitales: true },
+  { titre: "Bebas Neue", repli: "'Arial Narrow',sans-serif", chasse: 0.6, graisse: 400, capitales: true },
 ] as const;
 
 export interface Style {
@@ -42,7 +42,62 @@ export interface Style {
 /** Une graine absente (anciennes créations) se déduit du texte. */
 export const graineDe = (texte: string): number => [...texte].reduce((t, c) => (Math.imul(t, 31) + c.charCodeAt(0)) >>> 0, 2166136261);
 
-export function styleDe(graine: number): Style {
+/** Les graines au hasard restent sous cette borne ; au-dessus, la graine désigne un modèle du catalogue. */
+export const GRAINE_MAX = 2_000_000_000;
+const BASE_MODELE = 2_100_000_000;
+export const NB_MODELES = 50;
+
+const NOMS_PALETTES = ["Émeraude & or", "Minuit électrique", "Prune & rose", "Ébène doré", "Braise", "Lagune corail", "Noir citron", "Bordeaux pêche", "Marine ambre", "Forêt lime", "Indigo soleil", "Terre cuite", "Océan menthe", "Ardoise violette", "Grenat royal", "Jungle néon", "Cosmos cyan", "Charbon corail"];
+const AMBIANCES = ["classique", "moderne", "affiche", "raffiné", "tech", "éditorial", "impact"];
+const DECALAGE_FORMAT = ["flyer", "affiche", "publicite", "pageVente", "magazine", "carrousel", "document", "tableauVente", "brochure"];
+
+/** Graine qui désigne le modèle `n` (0 à 49) du catalogue. */
+export const graineModele = (n: number): number => BASE_MODELE + n;
+export const modeleDe = (graine: number): number | null => (graine >= BASE_MODELE && graine < BASE_MODELE + NB_MODELES ? graine - BASE_MODELE : null);
+
+/**
+ * Catalogue : chaque format a ses 50 modèles, tous différents (le couple palette/police
+ * est unique, garanti par le théorème des restes chinois) et distincts d'un format à l'autre.
+ */
+function styleCatalogue(n: number, format: string): Style {
+  const d = Math.max(0, DECALAGE_FORMAT.indexOf(format)) * 7;
+  const palette = (n + d) % PALETTES.length;
+  const police = (n + d * 3) % POLICES.length;
+  return {
+    couleurs: PALETTES[palette] ?? PALETTES[0],
+    police: POLICES[police] ?? POLICES[0],
+    cadre: (n * 2 + d) % 5,
+    decor: (n * 5 + Math.floor(n / 6) + d) % 6,
+    puce: (n + Math.floor(n / 4)) % 4,
+    entete: (n + Math.floor(n / 3)) % 3,
+    centre: (n + d) % 3 === 0,
+    arrondi: [0, 14, 52][(n + Math.floor(n / 5)) % 3] ?? 52,
+    rythme: Math.floor(n / 2) % 2,
+    mouvement: n % 3,
+  };
+}
+
+export function nomModele(n: number, format: string): string {
+  const s = styleCatalogue(n, format);
+  return `${NOMS_PALETTES[PALETTES.indexOf(s.couleurs)] ?? "Modèle"} · ${AMBIANCES[POLICES.indexOf(s.police)] ?? ""}`;
+}
+
+/**
+ * Choix automatique : un modèle absent des créations récentes du même type, tiré au
+ * hasard parmi ceux qui restent. Si tous ont servi, le plus ancien est repris.
+ */
+export function choisirModele(recents: readonly number[], tirage: number): number {
+  const vus = new Set(recents.filter((n) => n >= 0 && n < NB_MODELES));
+  const libres = Array.from({ length: NB_MODELES }, (_, n) => n).filter((n) => !vus.has(n));
+  if (libres.length) return libres[tirage % libres.length] ?? 0;
+  return recents[recents.length - 1] ?? 0;
+}
+
+export const couleursModele = (n: number, format: string) => styleCatalogue(n, format).couleurs;
+
+export function styleDe(graine: number, format = ""): Style {
+  const modele = modeleDe(graine);
+  if (modele !== null) return styleCatalogue(modele, format);
   let etat = graine >>> 0;
   // Générateur mulberry32 : suite stable, bien répartie même pour des graines voisines.
   const tirer = (n: number) => {

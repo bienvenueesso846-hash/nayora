@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } fr
 import type { Contenu } from "@/modules/commande/domain/contenu";
 import { FORMATS, MOTS_MAX, PLANS, compterMots, formatsDuPlan, validerBrief, type Brief, type PlanId } from "@/modules/commande/domain/offre";
 import { SEUIL_MOTS, decouper } from "@/modules/commande/domain/long";
+import { NB_MODELES, graineModele } from "@/modules/commande/domain/style";
 import { documentWord } from "@/modules/commande/domain/mot";
 import { estVisuel, rendre } from "@/modules/commande/domain/rendu";
 import { CSS } from "./styles";
@@ -302,7 +303,7 @@ export function CreerForm({ paiementOuvert, etat }: { paiementOuvert: boolean; e
           <button
             type="button"
             className="principal"
-            onClick={() => creation.contenu && (setLien(""), garder({ ...creation, contenu: { ...creation.contenu, graine: 1 + Math.floor(Math.random() * 2_000_000_000) } }))}
+            onClick={() => creation.contenu && (setLien(""), garder({ ...creation, contenu: { ...creation.contenu, graine: graineModele(Math.floor(Math.random() * NB_MODELES)) } }))}
           >
             ✨ Essayer un autre style
           </button>
@@ -313,7 +314,7 @@ export function CreerForm({ paiementOuvert, etat }: { paiementOuvert: boolean; e
           {lien && <p>Votre lien : <a href={lien} target="_blank" rel="noreferrer">{lien}</a></p>}
           <button type="button" className="principal" onClick={() => telecharger("nayora.html", html, "text/html")}>Télécharger la création</button>
           {creation.brief.plan === "prestige" && !estVisuel(creation.brief.format) && (
-            <button type="button" onClick={() => creation.contenu && telecharger("nayora.doc", documentWord(creation.contenu, { ...creation.brief, photos: creation.photos }), "application/msword")}>Télécharger pour Word</button>
+            <button type="button" onClick={() => creation.contenu && telecharger("nayora.doc", documentWord(creation.contenu, { ...creation.brief, format: creation.brief.format, photos: creation.photos }), "application/msword")}>Télécharger pour Word</button>
           )}
         </section>
       )}
