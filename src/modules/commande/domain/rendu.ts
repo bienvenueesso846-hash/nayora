@@ -73,7 +73,7 @@ export const estLivre = (format: string, plan?: string): boolean =>
 export const estVisuel = (format: string): boolean => ["flyer", "affiche", "publicite", "carrousel"].includes(format);
 
 export function rendre(c: Contenu, h: Habillage): string {
-  const style = styleDe(c.graine ?? graineDe(h.marque + c.titre));
+  const style = styleDe(c.graine ?? graineDe(h.marque + c.titre), h.format);
   const [fond, encre, accent] = style.couleurs;
   const photos = photosSures(h.photos);
   const numero = h.whatsapp.replace(/\D/g, "");
