@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { Contenu } from "@/modules/commande/domain/contenu";
 import { FORMATS, MOTS_MAX, PLANS, compterMots, formatsDuPlan, validerBrief, type Brief, type PlanId } from "@/modules/commande/domain/offre";
 import { SEUIL_MOTS, decouper } from "@/modules/commande/domain/long";
 import { NB_MODELES, graineModele } from "@/modules/commande/domain/style";
-import { documentWord } from "@/modules/commande/domain/mot";
+import { documentDocx } from "@/modules/commande/domain/docx";
 import { estVisuel, rendre } from "@/modules/commande/domain/rendu";
 import { CSS } from "./styles";
 
@@ -55,7 +55,7 @@ async function reduire(fichier: File): Promise<string> {
   return toile.toDataURL("image/jpeg", 0.78);
 }
 
-function telecharger(nom: string, html: string, type: string) {
+function telecharger(nom: string, html: BlobPart, type: string) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([html], { type }));
   a.download = nom;
@@ -99,6 +99,7 @@ export function CreerForm({ paiementOuvert, etat }: { paiementOuvert: boolean; e
   const [info, setInfo] = useState("");
   const [occupe, setOccupe] = useState(false);
   const [anciennes, setAnciennes] = useState<{ id: string; titre: string; date: string }[]>([]);
+  const cadre = useRef<HTMLIFrameElement>(null);
   const [lien, setLien] = useState("");
 
   useEffect(() => {
@@ -299,7 +300,7 @@ export function CreerForm({ paiementOuvert, etat }: { paiementOuvert: boolean; e
       {creation && html && (
         <section className="resultat">
           <h2>Votre création</h2>
-          <iframe title="Résultat" srcDoc={html} sandbox="allow-scripts allow-downloads allow-modals allow-forms" />
+          <iframe ref={cadre} title="Résultat" srcDoc={html} sandbox="allow-scripts allow-downloads allow-modals allow-forms" />
           <button
             type="button"
             className="principal"
@@ -312,9 +313,19 @@ export function CreerForm({ paiementOuvert, etat }: { paiementOuvert: boolean; e
             <button type="button" onClick={() => void enregistrer(true)}>Mettre en ligne et obtenir mon lien</button>
           )}
           {lien && <p>Votre lien : <a href={lien} target="_blank" rel="noreferrer">{lien}</a></p>}
-          <button type="button" className="principal" onClick={() => telecharger("nayora.html", html, "text/html")}>Télécharger la création</button>
-          {creation.brief.plan === "prestige" && !estVisuel(creation.brief.format) && (
-            <button type="button" onClick={() => creation.contenu && telecharger("nayora.doc", documentWord(creation.contenu, { ...creation.brief, format: creation.brief.format, photos: creation.photos }), "application/msword")}>Télécharger pour Word</button>
+          {/* Téléchargements adaptés au type : images (PNG, PDF, vidéo) dans la page ci-dessus. */}
+          {!estVisuel(creation.brief.format) && (
+            <>
+              <button type="button" className="principal" onClick={() => cadre.current?.contentWindow?.print()}>Télécharger en PDF</button>
+              {creation.brief.plan === "prestige" && (
+                <button type="button" onClick={() => creation.contenu && telecharger("nayora.docx", documentDocx(creation.contenu, { ...creation.brief, format: creation.brief.format, photos: creation.photos }), "application/vnd.openxmlformats-officedocument.wordprocessingml.document")}>
+                  Télécharger pour Word (.docx)
+                </button>
+              )}
+              <button type="button" onClick={() => telecharger("nayora.html", html, "text/html")}>
+                {["pageVente", "tableauVente"].includes(creation.brief.format) ? "Télécharger la page web (HTML)" : "Télécharger la version feuilletable (HTML)"}
+              </button>
+            </>
           )}
         </section>
       )}

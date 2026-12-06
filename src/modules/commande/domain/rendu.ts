@@ -94,7 +94,7 @@ export function rendre(c: Contenu, h: Habillage): string {
           }),
         ]
       : [visuel({ ...commun, rang: 0, surtitre: c.blocs.length > 1 ? "" : (c.blocs[0]?.titre ?? ""), titre: c.titre, texte: c.accroche, points: c.blocs.flatMap((b) => b.points).slice(0, h.format === "flyer" ? 4 : 3), bouton: c.appel, photo: photo(0) })];
-    corps = pages.map((s, i) => `<div class="visuel">${s}<button onclick="png(${i})">Télécharger en PNG</button></div>`).join("") + (h.plan === "prestige" ? `<p class="centre"><button onclick="video(this)">Télécharger la vidéo animée</button></p>` : "");
+    corps = pages.map((s, i) => `<div class="visuel">${s}<button onclick="png(${i})">Télécharger en PNG</button></div>`).join("") + `<p class="centre"><button onclick="pdf(this)">Télécharger en PDF${total > 1 ? " (toutes les images)" : ""}</button></p>`+(h.plan === "prestige" ? `<p class="centre"><button onclick="video(this)">Télécharger la vidéo animée</button></p>` : "");
   } else {
     const contact = h.format === "pageVente"
       ? `<section class="contact"><h2>${echapper(c.appel)}</h2>${numero ? `<form onsubmit="event.preventDefault();location.href='https://wa.me/${numero}?text='+encodeURIComponent('Bonjour, je suis '+this.nom.value+'. '+this.msg.value)"><input name="nom" placeholder="Votre nom" required><textarea name="msg" placeholder="Votre message" required></textarea><button>Envoyer sur WhatsApp</button></form>` : ""}${lien ? `<p><a class="bouton" href="${echapper(lien)}">Visiter notre site</a></p>` : ""}</section>`
