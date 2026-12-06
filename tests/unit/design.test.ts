@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ajuster } from "@/modules/commande/domain/base";
 import { normaliser } from "@/modules/commande/domain/contenu";
-import { documentWord } from "@/modules/commande/domain/mot";
+import { documentDocx, dimensionsJpeg } from "@/modules/commande/domain/docx";
 import { rendre } from "@/modules/commande/domain/rendu";
 
 describe("design", () => {
@@ -16,11 +16,12 @@ describe("design", () => {
     expect(r.rangs).toHaveLength(2);
     expect(r.rangs[1]?.endsWith("…")).toBe(true);
   });
-  it("joint les photos au document Word et échappe le texte", () => {
+  it("produit une archive Word valide", () => {
     const c = normaliser({ titre: "<b>", blocs: [{ titre: "A" }] });
-    const doc = documentWord(c, { marque: "M", whatsapp: "", lien: "", photos: ["data:image/jpeg;base64,AAAA"] });
-    expect(doc).toContain("multipart/related");
-    expect(doc).toContain("photo0.jpg");
+    const doc = documentDocx(c, { marque: "M", whatsapp: "22891547843", lien: "", photos: [] });
+    expect([doc[0], doc[1]]).toEqual([0x50, 0x4b]);
+    expect(new TextDecoder().decode(doc)).toContain("word/document.xml");
+    expect(dimensionsJpeg(new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 1, 0, 2, 0, 3, 1, 0x11, 0]))).toEqual({ l: 512, h: 256 });
   });
 });
 
