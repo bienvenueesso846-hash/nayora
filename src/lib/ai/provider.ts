@@ -127,6 +127,9 @@ export async function generateJson(
       model: config.model,
       temperature: options.temperature ?? 0.4,
       max_tokens: options.maxTokens ?? 4096,
+      // gpt-oss « réfléchit » avant de répondre et ces jetons comptent dans la limite : un
+      // raisonnement court laisse la place au JSON complet.
+      ...(config.model.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: system },

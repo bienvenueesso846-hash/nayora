@@ -1,5 +1,5 @@
 import { withUser } from "@/lib/db/prisma";
-import { generateJson } from "@/lib/ai/provider";
+import { generateJson, LlmRequestError } from "@/lib/ai/provider";
 import { consigne, normaliser, type Contenu } from "@/modules/commande/domain/contenu";
 import { PLANS, type Brief } from "@/modules/commande/domain/offre";
 import { archiver, modelesRecents } from "./archive";
@@ -43,11 +43,19 @@ export async function creerContenu(userId: string, brief: Brief, testeur = false
   // Un testeur ne consomme aucun crédit et n'écrit aucune commande.
   const reservation = testeur ? { id: COMMANDE_TEST, payee: true } : await reserver(userId, brief.plan);
   try {
-    const reponse = await generateJson(
-      consigne(brief.format),
-      `Marque : ${brief.marque}\n\nTexte du client :\n${brief.contenu}`,
-      { maxTokens: 6000, temperature: 0.6, signal: AbortSignal.timeout(50_000) },
-    );
+    // Formats longs : beaucoup de texte à produire, donc une limite de sortie plus large.
+    const long = ["magazine", "document", "brochure", "pageVente"].includes(brief.format);
+    const demande = (rappel: string, temperature: number) =>
+      generateJson(consigne(brief.format) + rappel, `Marque : ${brief.marque}\n\nTexte du client :\n${brief.contenu}`, {
+        maxTokens: long ? 14_000 : 6000,
+        temperature,
+        signal: AbortSignal.timeout(50_000),
+      });
+    // Un refus 400 (JSON coupé ou invalide) se corrige souvent en réessayant, plus sobrement.
+    const reponse = await demande("", 0.6).catch((e: unknown) => {
+      if (e instanceof LlmRequestError && e.status === 400) return demande("\nSois plus concis : réponds avec un JSON complet et valide, sans texte autour.", 0.3);
+      throw e;
+    });
     // Le système choisit seul le design : un modèle que les derniers clients de ce type n'ont pas eu.
     const modele = choisirModele(await modelesRecents(brief.format), randomInt(0, 1_000_000));
     const contenu = { ...normaliser(JSON.parse(reponse.text)), graine: graineModele(modele) };
