@@ -3,6 +3,7 @@
  * d'apparition) : la vidéo les anime un par un sans second moteur de rendu.
  */
 import { ajuster, echapper, enLargeur } from "./base";
+import { motif } from "./art";
 import type { Style } from "./style";
 
 export interface Diapo {
@@ -40,7 +41,10 @@ export function visuel(d: Diapo): string {
     ? st.mise === 1 && !enLargeur(d.photo)
       ? "split"
       : !enLargeur(d.photo) && (couverture || d.total === 1 || (n + st.rythme) % 2 === 0) ? "plein" : "arche"
-    : "typo";
+    : st.mise === 1 ? "split" : (n + st.rythme) % 2 === 1 || d.total === 1 ? "arche" : "typo";
+  // Sans photo, une illustration générée prend la place de l'image.
+  const graineArt = d.marque.length * 977 + st.arrondi + st.cadre * 13 + st.decor * 31 + st.puce;
+  const sans = !d.photo;
   // Colonne de texte : pleine largeur, ou étroite à côté d'une photo pleine hauteur.
   const split = pose === "split";
   const photoDroite = (n + st.rythme) % 2 === 0;
@@ -120,7 +124,7 @@ export function visuel(d: Diapo): string {
   } else if (split) {
     const px = photoDroite ? 600 : 0;
     const bord = photoDroite ? 600 : 480;
-    decor = `<g data-l="0"><rect width="1080" height="1350" fill="${fond}"/><rect width="1080" height="1350" fill="url(#${id("h")})"/><image href="${d.photo}" x="${px}" y="0" width="480" height="1350" preserveAspectRatio="xMidYMid slice"/><rect x="${bord - (photoDroite ? 6 : 0)}" y="0" width="6" height="1350" fill="${accent}"/><rect x="${px}" width="480" height="260" fill="url(#${id("t")})"/></g><defs><linearGradient id="${id("t")}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${fond}" stop-opacity=".85"/><stop offset="1" stop-color="${fond}" stop-opacity="0"/></linearGradient></defs>`;
+    decor = `<g data-l="0"><rect width="1080" height="1350" fill="${fond}"/><rect width="1080" height="1350" fill="url(#${id("h")})"/>${sans ? `<svg x="${px}" y="0" width="480" height="1350" viewBox="0 0 480 1350" preserveAspectRatio="xMidYMid slice">${motif(st, graineArt, n, 480, 1350)}</svg>` : `<image href="${d.photo}" x="${px}" y="0" width="480" height="1350" preserveAspectRatio="xMidYMid slice"/>`}<rect x="${bord - (photoDroite ? 6 : 0)}" y="0" width="6" height="1350" fill="${accent}"/><rect x="${px}" width="480" height="260" fill="url(#${id("t")})"/></g><defs><linearGradient id="${id("t")}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${fond}" stop-opacity=".85"/><stop offset="1" stop-color="${fond}" stop-opacity="0"/></linearGradient></defs>`;
   } else if (pose === "arche") {
     const hImage = Math.max(380, Math.min(760, Math.round(y0) - 190));
     const b = 150 + hImage;
@@ -131,7 +135,7 @@ export function visuel(d: Diapo): string {
       `M72 ${b}V430C72 60 1008 60 1008 430V${b}Z`,
       `M150 150H1008V${b - 78}L930 ${b}H72V228Z`,
     ][st.cadre] ?? "";
-    decor = `<g data-l="0"><rect width="1080" height="1350" fill="${fond}"/><rect width="1080" height="1350" fill="url(#${id("h")})"/><path d="${forme}" transform="translate(18 18)" fill="${accent}"/><clipPath id="${id("c")}"><path d="${forme}"/></clipPath><image href="${d.photo}" x="72" y="150" width="936" height="${hImage}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id("c")})"/></g>`;
+    decor = `<g data-l="0"><rect width="1080" height="1350" fill="${fond}"/><rect width="1080" height="1350" fill="url(#${id("h")})"/><path d="${forme}" transform="translate(18 18)" fill="${accent}"/><clipPath id="${id("c")}"><path d="${forme}"/></clipPath>${sans ? `<svg x="72" y="150" width="936" height="${hImage}" viewBox="0 0 936 ${hImage}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id("c")})">${motif(st, graineArt, n, 936, hImage)}</svg>` : `<image href="${d.photo}" x="72" y="150" width="936" height="${hImage}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id("c")})"/>`}</g>`;
   } else {
     const gauche = (n + st.rythme) % 2 ? 80 : 1000;
     const motif = [
