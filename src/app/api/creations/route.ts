@@ -5,7 +5,7 @@ import { LlmNotConfiguredError, LlmRequestError } from "@/lib/ai/provider";
 import { FORMATS, PLANS, validerBrief, type Brief } from "@/modules/commande/domain/offre";
 import { lister } from "@/modules/commande/infrastructure/archive";
 import type { Contenu } from "@/modules/commande/domain/contenu";
-import { creerContenu, PaiementRequisError } from "@/modules/commande/infrastructure/creations";
+import { creerContenu, PaiementRequisError, soldes } from "@/modules/commande/infrastructure/creations";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     const apercu = { titre: r.contenu.titre, accroche: r.contenu.accroche, sommaire: r.contenu.blocs.map((x) => x.titre) };
     return NextResponse.json({ id: r.id, jeton: r.jeton, apercu, contenu: r.ouvert ? r.contenu : null });
   } catch (error) {
-    if (error instanceof PaiementRequisError) return erreur("Votre aperçu attend déjà : payez pour l'ouvrir et continuer à créer.", 402);
+    if (error instanceof PaiementRequisError) return erreur("Crédits insuffisants ou aperçu en attente : payez pour l'ouvrir et recharger vos crédits.", 402);
     console.error("[creation]", error);
     if (error instanceof LlmNotConfiguredError) return erreur("L'IA n'est pas configurée (GROQ_API_KEY).", 503);
     if (error instanceof LlmRequestError && (error.status === 413 || error.status === 429)) {
@@ -48,9 +48,11 @@ export async function POST(request: Request) {
 
 export async function GET() {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ creations: [] });
+  if (!user) return NextResponse.json({ creations: [], credits: 0 });
   const liste = await lister(user.id).catch(() => []);
+  const credits = estTesteur(user.email, process.env.EMAILS_TEST) ? null : (await soldes(user.id).catch(() => ({ total: 0 }))).total;
   return NextResponse.json({
+    credits,
     creations: liste.map((c) => ({ id: c.id, titre: (c.contenu as unknown as Contenu).titre, date: c.createdAt })),
   });
 }

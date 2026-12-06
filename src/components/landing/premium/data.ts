@@ -6,7 +6,7 @@ export const VENTE_OUVERTE: boolean = false;
 
 export const PLANS = [
   {
-    nom: "Essentiel", prix: "2 500", creations: 2, phare: false,
+    nom: "Essentiel", prix: "2 500", credits: "300", detail: "250 crédits + 50 offerts", phare: false,
     lignes: [
       "Flyers et affiches",
       "Affiches publicitaires pour toute marque",
@@ -17,7 +17,7 @@ export const PLANS = [
     ],
   },
   {
-    nom: "Prestige", prix: "5 000", creations: 3, phare: true,
+    nom: "Prestige", prix: "5 000", credits: "750", detail: "600 crédits + 150 offerts", phare: true,
     lignes: [
       "Flyers en document feuilletable, en Word ou PDF",
       "Carrousel ultra slim avec courbes et schémas, en PNG et PDF, animé si possible",
