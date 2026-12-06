@@ -3,7 +3,7 @@
 export const echapper = (s: string): string =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 
-export const photosSures = (p: string[]) => p.filter((u) => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u));
+export const photosSures = (p: string[]) => p.filter((u) => /^data:image\/(jpeg|png|webp)(;nayora=[\d.]+)?;base64,[A-Za-z0-9+/=]+$/.test(u));
 
 export function lignes(texte: string, parLigne: number): string[] {
   const sortie: string[] = [];
@@ -31,16 +31,4 @@ export function ajuster(texte: string, largeur: number, lignesMax: number, max: 
   const rangs = tous.slice(0, lignesMax);
   if (tous.length > lignesMax) rangs[rangs.length - 1] = `${(rangs[rangs.length - 1] ?? "").slice(0, parLigne - 2).replace(/[\s,;:.]+\S{0,2}$/, "")}…`;
   return { taille: min, rangs };
-}
-
-/** Lit les dimensions dans l'en-tête JPEG : une photo en largeur ne doit pas être recadrée en hauteur. */
-export function enLargeur(photo: string): boolean {
-  if (!photo.startsWith("data:image/jpeg;base64,")) return false;
-  const debut = photo.slice(23, 23 + 90_000);
-  const o = atob(debut.slice(0, debut.length - (debut.length % 4)));
-  const octet = (i: number) => o.charCodeAt(i);
-  for (let i = 2; i + 9 < o.length && octet(i) === 0xff; i += 2 + octet(i + 2) * 256 + octet(i + 3)) {
-    if (octet(i + 1) >= 0xc0 && octet(i + 1) <= 0xc2) return octet(i + 7) * 256 + octet(i + 8) > (octet(i + 5) * 256 + octet(i + 6)) * 1.1;
-  }
-  return false;
 }

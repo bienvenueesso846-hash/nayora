@@ -146,7 +146,7 @@ export function Landing() {
                 {plan.phare && <span className="ruban">Le plus complet</span>}
                 <h3>{plan.nom}</h3>
                 <p className="prix">{plan.prix}<small> FCFA</small></p>
-                <p className="credits">{plan.creations} créations incluses</p>
+                <p className="credits">{plan.credits} crédits <small>({plan.detail})</small></p>
                 <ul>{plan.lignes.map((l) => <li key={l}>{l}</li>)}</ul>
                 <a className={plan.phare ? "btn" : "btn sombre"} href={`/creer?plan=${plan.nom.toLowerCase()}`}>Choisir {plan.nom}</a>
               </article>

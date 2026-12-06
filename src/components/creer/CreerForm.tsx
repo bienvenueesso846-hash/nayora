@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { Contenu } from "@/modules/commande/domain/contenu";
-import { FORMATS, MOTS_MAX, PLANS, compterMots, formatsDuPlan, validerBrief, type Brief, type PlanId } from "@/modules/commande/domain/offre";
+import { marquerPhoto, trouverSujet } from "@/modules/commande/domain/cadrage";
+import { COUTS, FORMATS, MOTS_MAX, PLANS, compterMots, formatsDuPlan, validerBrief, type Brief, type PlanId } from "@/modules/commande/domain/offre";
 import { SEUIL_MOTS, decouper } from "@/modules/commande/domain/long";
 import { NB_MODELES, graineModele } from "@/modules/commande/domain/style";
 import { documentDocx } from "@/modules/commande/domain/docx";
@@ -14,7 +15,7 @@ export type Etat = "ok" | "refuse" | "attente" | "inconnue";
 
 /** Ce que le retour de FedaPay doit dire au client — jamais un échec muet. */
 const RETOURS: Record<Etat, { ton: "ok" | "attente" | "erreur"; texte: string }> = {
-  ok: { ton: "ok", texte: "Paiement confirmé. Vos créations sont créditées sur ce compte." },
+  ok: { ton: "ok", texte: "Paiement confirmé. Vos crédits sont ajoutés à ce compte." },
   refuse: {
     ton: "erreur",
     texte:
@@ -52,7 +53,21 @@ async function reduire(fichier: File): Promise<string> {
   toile.width = Math.round(image.width * echelle);
   toile.height = Math.round(image.height * echelle);
   toile.getContext("2d")?.drawImage(image, 0, 0, toile.width, toile.height);
-  return toile.toDataURL("image/jpeg", 0.78);
+  const url = toile.toDataURL("image/jpeg", 0.78);
+  // Repère le sujet sur une miniature : le cadrage ne le coupera jamais.
+  try {
+    const mini = document.createElement("canvas");
+    const k = 64 / Math.max(toile.width, toile.height);
+    mini.width = Math.max(8, Math.round(toile.width * k));
+    mini.height = Math.max(8, Math.round(toile.height * k));
+    const ctx = mini.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return url;
+    ctx.drawImage(toile, 0, 0, mini.width, mini.height);
+    const sujet = trouverSujet(ctx.getImageData(0, 0, mini.width, mini.height).data, mini.width, mini.height);
+    return marquerPhoto(url, toile.width, toile.height, sujet);
+  } catch {
+    return url;
+  }
 }
 
 function telecharger(nom: string, html: BlobPart, type: string) {
@@ -101,11 +116,15 @@ export function CreerForm({ paiementOuvert, etat }: { paiementOuvert: boolean; e
   const [anciennes, setAnciennes] = useState<{ id: string; titre: string; date: string }[]>([]);
   const cadre = useRef<HTMLIFrameElement>(null);
   const [lien, setLien] = useState("");
+  const [credits, setCredits] = useState<number | null | undefined>(undefined);
 
   useEffect(() => {
     fetch("/api/creations")
       .then((r) => r.json())
-      .then((d: { creations?: { id: string; titre: string; date: string }[] }) => setAnciennes(d.creations ?? []))
+      .then((d: { creations?: { id: string; titre: string; date: string }[]; credits?: number | null }) => {
+        setAnciennes(d.creations ?? []);
+        setCredits(d.credits);
+      })
       .catch(() => setAnciennes([]));
   }, [creation?.id]);
 
@@ -251,17 +270,20 @@ export function CreerForm({ paiementOuvert, etat }: { paiementOuvert: boolean; e
             {(Object.keys(PLANS) as PlanId[]).map((id) => (
               <button type="button" key={id} aria-pressed={brief.plan === id} onClick={() => changer({ plan: id })}>
                 <strong>{PLANS[id].nom}</strong>
-                <span>{PLANS[id].prixFcfa.toLocaleString("fr-FR")} FCFA · {PLANS[id].creations} créations</span>
+                <span>{PLANS[id].prixFcfa.toLocaleString("fr-FR")} FCFA · {PLANS[id].credits} crédits</span>
+                <span>{PLANS[id].base} + {PLANS[id].bonus} offerts</span>
               </button>
             ))}
           </div>
         </fieldset>
         <fieldset>
           <legend>2. Votre création</legend>
+          {typeof credits === "number" && credits > 0 ? <p className="avis" role="status">Votre solde : <strong>{credits.toLocaleString("fr-FR")} crédits</strong></p> : null}
           <div className="grille">
             {formatsDuPlan(brief.plan).map((id) => (
               <button type="button" key={id} aria-pressed={brief.format === id} onClick={() => changer({ format: id })}>
                 <strong>{FORMATS[id].nom}</strong>
+                <span>{COUTS[id]} crédits</span>
               </button>
             ))}
           </div>

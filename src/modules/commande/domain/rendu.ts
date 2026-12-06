@@ -3,6 +3,7 @@
  * Tout texte est échappé : il vient du client ou d'un modèle.
  */
 import { echapper, lignes, photosSures } from "./base";
+import { positionObjet } from "./cadrage";
 import type { Bloc, Contenu } from "./contenu";
 import { illustration } from "./art";
 import { scriptsVisuel } from "./scripts";
@@ -51,6 +52,9 @@ function graphe(g: NonNullable<Bloc["graphe"]>): string {
   return `<svg viewBox="0 0 600 260" class="graphe">${dessin}</svg>`;
 }
 
+/** Image de page : `object-position` garde le sujet dans le cadre quand le CSS recadre. */
+const img = (src: string) => `<img src="${src}" alt="" style="object-position:${positionObjet(src)}">`;
+
 function section(b: Bloc, photo: string | undefined, rang: number, art: string, livre: { marque: string; titre: string; total: number } | null): string {
   const tableau = b.tableau.length
     ? `<table>${b.tableau.map((l, i) => `<tr>${l.map((c) => (i ? `<td>${echapper(c)}</td>` : `<th>${echapper(c)}</th>`)).join("")}</tr>`).join("")}</table>`
@@ -58,7 +62,7 @@ function section(b: Bloc, photo: string | undefined, rang: number, art: string, 
   const numero = String(rang).padStart(2, "0");
   // Sans photo, un bandeau typographique prend sa place : aucune page ne reste nue.
   const tete = photo
-    ? `<figure class="tete"><img src="${photo}" alt=""><b>${numero}</b></figure>`
+    ? `<figure class="tete">${img(photo)}<b>${numero}</b></figure>`
     : `<figure class="tete art">${art}<b>${numero}</b></figure>`;
   const long = b.texte.length > 360;
   const courant = livre ? `<div class="courant"><span>${echapper(livre.marque)} / ${echapper(livre.titre.slice(0, 40))}</span><span>${echapper(b.rubrique ?? "")}</span></div>` : "";
@@ -103,8 +107,8 @@ export function rendre(c: Contenu, h: Habillage): string {
     const contact = h.format === "pageVente"
       ? `<section class="contact"><h2>${echapper(c.appel)}</h2>${numero ? `<form onsubmit="event.preventDefault();location.href='https://wa.me/${numero}?text='+encodeURIComponent('Bonjour, je suis '+this.nom.value+'. '+this.msg.value)"><input name="nom" placeholder="Votre nom" required><textarea name="msg" placeholder="Votre message" required></textarea><button>Envoyer sur WhatsApp</button></form>` : ""}${lien ? `<p><a class="bouton" href="${echapper(lien)}">Visiter notre site</a></p>` : ""}</section>`
       : "";
-    const catalogue = h.format === "pageVente" && photos.length > 1 ? `<section><h2>Catalogue</h2><div class="catalogue">${photos.map((p) => `<img src="${p}" alt="">`).join("")}</div></section>` : "";
-    const couverture = `<header class="couverture">${photos[0] ? `<img src="${photos[0]}" alt="">` : `<div class="fond-art">${illustration(style, c.graine ?? graineDe(h.marque + c.titre), 0, 900, 1200)}</div>`}<div><small>${echapper(h.marque)}</small><h1>${echapper(c.titre)}</h1><p>${echapper(c.accroche)}</p></div></header>`;
+    const catalogue = h.format === "pageVente" && photos.length > 1 ? `<section><h2>Catalogue</h2><div class="catalogue">${photos.map((p) => `${img(p)}`).join("")}</div></section>` : "";
+    const couverture = `<header class="couverture">${photos[0] ? `${img(photos[0])}` : `<div class="fond-art">${illustration(style, c.graine ?? graineDe(h.marque + c.titre), 0, 900, 1200)}</div>`}<div><small>${echapper(h.marque)}</small><h1>${echapper(c.titre)}</h1><p>${echapper(c.accroche)}</p></div></header>`;
     // Une photo une page sur deux au moins, en réutilisant celles du client.
     const reste = photos.slice(1).length ? photos.slice(1) : photos;
     const graine = c.graine ?? graineDe(h.marque + c.titre);

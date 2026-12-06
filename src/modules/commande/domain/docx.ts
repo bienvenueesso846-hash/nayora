@@ -3,6 +3,7 @@
  * renommée « .doc », il s'ouvre dans Word, Google Docs et les applications mobiles.
  */
 import { photosSures } from "./base";
+import { sansMarque } from "./cadrage";
 import type { Contenu } from "./contenu";
 import { graineDe, styleDe } from "./style";
 
@@ -71,8 +72,9 @@ export function documentDocx(c: Contenu, h: { format?: string; marque: string; w
   const accent = hex(style.couleurs[2]);
   const images: { nom: string; donnees: Uint8Array; l: number; h: number }[] = [];
   for (const p of photosSures(h.photos)) {
-    if (!p.startsWith("data:image/jpeg;base64,")) continue;
-    const donnees = octets(p.slice(23));
+    const u = sansMarque(p);
+    if (!u.startsWith("data:image/jpeg;base64,")) continue;
+    const donnees = octets(u.slice(23));
     const d = dimensionsJpeg(donnees);
     if (d && d.l > 0 && d.h > 0) images.push({ nom: `image${images.length + 1}.jpg`, donnees, ...d });
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { confirmerPaiement, creer, nouvelleCommande, peutCreer, restantes } from "@/modules/commande/domain/commande";
-import { compterMots, formatsDuPlan, validerBrief, type Brief } from "@/modules/commande/domain/offre";
+import { confirmerPaiement, creer, nouvelleCommande, peutCreer, solde } from "@/modules/commande/domain/commande";
+import { COUTS, FORMATS, PLANS, compterMots, formatsDuPlan, validerBrief, type Brief } from "@/modules/commande/domain/offre";
 
 const brief: Brief = {
   plan: "essentiel",
@@ -13,15 +13,31 @@ const brief: Brief = {
 
 describe("crédits", () => {
   it.each([
-    ["essentiel", 2500, 2],
-    ["prestige", 5000, 3],
-  ] as const)("%s : %i FCFA donne %i créations, brouillon compris", (plan, amount, total) => {
-    let c = creer(nouvelleCommande(plan));
-    expect(peutCreer(c)).toBe(false);
-    c = confirmerPaiement(c, { status: "approved", amount });
-    expect(restantes(c)).toBe(total - 1);
-    for (let i = 1; i < total; i++) c = creer(c);
-    expect(() => creer(c)).toThrow();
+    ["essentiel", 2500, 250, 50],
+    ["prestige", 5000, 600, 150],
+  ] as const)("%s : %i FCFA donne %i crédits + %i offerts", (plan, amount, base, bonus) => {
+    expect(PLANS[plan].base).toBe(base);
+    expect(PLANS[plan].bonus).toBe(bonus);
+    expect(PLANS[plan].credits).toBe(base + bonus);
+    const c = confirmerPaiement(nouvelleCommande(plan), { status: "approved", amount });
+    expect(solde(c)).toBe(base + bonus);
+  });
+
+  it("décompte le coût du brouillon à la confirmation du paiement", () => {
+    let c = creer(nouvelleCommande("essentiel"), "magazine");
+    expect(peutCreer(c, "flyer")).toBe(false);
+    c = confirmerPaiement(c, { status: "approved", amount: 2500 });
+    expect(solde(c)).toBe(300 - COUTS.magazine);
+  });
+
+  it("consomme selon la création et refuse quand le solde ne suffit plus", () => {
+    let c = confirmerPaiement(nouvelleCommande("essentiel"), { status: "approved", amount: 2500 });
+    for (let i = 0; i < 3; i++) c = creer(c, "magazine");
+    expect(solde(c)).toBe(0);
+    expect(() => creer(c, "affiche")).toThrow();
+    let d = confirmerPaiement(nouvelleCommande("essentiel"), { status: "approved", amount: 2500 });
+    for (let i = 0; i < 10; i++) d = creer(d, "affiche");
+    expect(solde(d)).toBe(0);
   });
 
   it("refuse un montant insuffisant ou un paiement non approuvé", () => {
@@ -32,8 +48,12 @@ describe("crédits", () => {
 
   it("ne redonne pas de crédits si la confirmation est rejouée", () => {
     const tx = { status: "approved", amount: 2500 };
-    const utilisee = creer(confirmerPaiement(nouvelleCommande("essentiel"), tx));
+    const utilisee = creer(confirmerPaiement(nouvelleCommande("essentiel"), tx), "flyer");
     expect(confirmerPaiement(utilisee, tx)).toEqual(utilisee);
+  });
+
+  it("chaque format a un coût et aucun ne dépasse le plus petit plan", () => {
+    for (const id of Object.keys(FORMATS) as (keyof typeof FORMATS)[]) expect(COUTS[id]).toBeLessThanOrEqual(PLANS.essentiel.credits);
   });
 });
 
