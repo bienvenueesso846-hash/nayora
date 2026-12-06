@@ -36,12 +36,21 @@ export function visuel(d: Diapo): string {
   const dernier = n === d.total - 1;
   const points = d.points.filter(Boolean).slice(0, 4);
   // Trois compositions : affiche plein cadre, photo en arche, typographie géante.
-  const pose = d.photo ? (!enLargeur(d.photo) && (couverture || d.total === 1 || (n + st.rythme) % 2 === 0) ? "plein" : "arche") : "typo";
+  const pose = d.photo
+    ? st.mise === 1 && !enLargeur(d.photo)
+      ? "split"
+      : !enLargeur(d.photo) && (couverture || d.total === 1 || (n + st.rythme) % 2 === 0) ? "plein" : "arche"
+    : "typo";
+  // Colonne de texte : pleine largeur, ou étroite à côté d'une photo pleine hauteur.
+  const split = pose === "split";
+  const photoDroite = (n + st.rythme) % 2 === 0;
+  const X = split && !photoDroite ? 540 : 72;
+  const L = split ? 468 : 936;
 
   const pied = d.bouton
     ? (() => {
-        const b = ajuster(d.contact ? `${d.bouton} · ${d.contact}` : d.bouton, 840, 1, 40, 26, 0.58);
-        return `<g data-l="9" class="pouls"><rect x="72" y="1180" width="936" height="104" rx="${st.arrondi}" fill="${accent}"/><text x="540" y="${1232 + Math.round(b.taille * 0.35)}" text-anchor="middle" font-size="${b.taille}" font-weight="700" fill="${fond}">${echapper(b.rangs[0] ?? "")}</text></g>`;
+        const b = ajuster(split ? d.bouton : d.contact ? `${d.bouton} · ${d.contact}` : d.bouton, L - 96, 1, 40, 26, 0.58);
+        return `<g data-l="9" class="pouls"><rect x="${X}" y="1180" width="${L}" height="104" rx="${st.arrondi}" fill="${accent}"/><text x="${X + L / 2}" y="${1232 + Math.round(b.taille * 0.35)}" text-anchor="middle" font-size="${b.taille}" font-weight="700" fill="${fond}">${echapper(b.rangs[0] ?? "")}</text></g>`;
       })()
     : `<g data-l="9"><text x="1008" y="1262" text-anchor="end" font-size="34" font-weight="700" fill="${accent}">Glissez →</text>${Array.from({ length: Math.min(d.total, 12) }, (_, i) => `<rect x="${72 + i * 38}" y="1245" width="${i === n ? 30 : 12}" height="12" rx="6" fill="${i === n ? accent : encre}" opacity="${i === n ? 1 : 0.3}"/>`).join("")}</g>`;
 
@@ -56,11 +65,11 @@ export function visuel(d: Diapo): string {
 
   // Le bloc de texte est ancré en bas, au-dessus du bouton : jamais de vide entre eux.
   const bas = 1140;
-  const hautMin = pose === "arche" ? (points.length ? 590 : 670) : pose === "plein" ? 440 : 190;
+  const hautMin = split ? 230 : pose === "arche" ? (points.length ? 590 : 670) : pose === "plein" ? 440 : 190;
   const typo = pose === "typo";
-  const titre = ajuster(maj(d.titre), 936, pose === "arche" ? 2 : typo ? 4 : 3, typo ? 128 : couverture ? 112 : 88, 52, st.police.chasse);
-  const chapo = d.texte ? ajuster(d.texte, 930, points.length ? 3 : 5, typo ? 44 : 38, 28, 0.53) : null;
-  const lignesPoint = points.map((p) => ajuster(p, 800, 2, 36, 26, 0.55));
+  const titre = ajuster(maj(d.titre), L, pose === "arche" ? 2 : typo ? 4 : split ? 5 : 3, typo ? 128 : couverture ? 112 : 88, 52, st.police.chasse);
+  const chapo = d.texte ? ajuster(d.texte, L - 6, points.length ? 3 : 5, typo ? 44 : 38, 28, 0.53) : null;
+  const lignesPoint = points.map((p) => ajuster(p, L - 136, split ? 3 : 2, split ? 30 : 36, 24, 0.55));
   const hPoint = lignesPoint.map((p) => Math.round(p.rangs.length * p.taille * 1.25 + 38));
   let hTitre = Math.round(titre.rangs.length * titre.taille * 1.08);
   const hChapo = chapo ? Math.round(chapo.rangs.length * chapo.taille * 1.35) + 26 : 0;
@@ -74,10 +83,10 @@ export function visuel(d: Diapo): string {
   let y = typo ? hautMin + Math.max(0, (disponible - hauteur) / 2) : bas - hauteur * echelle;
   const y0 = y;
   let texte = "";
-  const cx = st.centre ? 540 : 72;
-  const ancre = st.centre ? "middle" : "start";
+  const cx = st.centre && !split ? 540 : X;
+  const ancre = st.centre && !split ? "middle" : "start";
   if (d.surtitre) {
-    const s = ajuster(d.surtitre.toUpperCase(), 800, 1, 28, 20, 0.8);
+    const s = ajuster(d.surtitre.toUpperCase(), L - 40, 1, 28, 20, 0.8);
     texte += `<g data-l="2"><text x="${cx}" text-anchor="${ancre}" y="${y + 30}" font-size="${s.taille}" font-weight="800" letter-spacing="6" fill="${accent}">${echapper(s.rangs[0] ?? "")}</text></g>`;
     y += hSur;
   }
@@ -91,14 +100,14 @@ export function visuel(d: Diapo): string {
   lignesPoint.forEach((p, i) => {
     const h = hPoint[i] ?? 80;
     const milieu = y + h / 2;
-    const carte = `<rect x="72" y="${y}" width="936" height="${h}" rx="${Math.min(st.arrondi, 22)}" fill="${encre}" fill-opacity=".09" stroke="${encre}" stroke-opacity=".16"/>`;
+    const carte = `<rect x="${X}" y="${y}" width="${L}" height="${h}" rx="${Math.min(st.arrondi, 22)}" fill="${encre}" fill-opacity=".09" stroke="${encre}" stroke-opacity=".16"/>`;
     const puce = [
-      `${carte}<circle cx="122" cy="${milieu}" r="20" fill="${accent}"/><path d="M112 ${milieu}l7 8 14 -16" fill="none" stroke="${fond}" stroke-width="5" stroke-linecap="round"/>`,
-      `<line x1="72" x2="1008" y1="${y + h + 8}" y2="${y + h + 8}" stroke="${encre}" stroke-opacity=".22" stroke-width="2"/><text x="82" y="${milieu + 17}" font-family="${police}" font-size="50" font-weight="${st.police.graisse}" fill="${accent}">${i + 1}</text>`,
-      `${carte}<rect x="72" y="${y}" width="12" height="${h}" fill="${accent}"/>`,
-      `<rect x="72" y="${y}" width="936" height="${h}" rx="${Math.min(st.arrondi, 40)}" fill="none" stroke="${accent}" stroke-width="2.5"/><rect x="108" y="${milieu - 11}" width="22" height="22" transform="rotate(45 119 ${milieu})" fill="${accent}"/>`,
+      `${carte}<circle cx="${X + 50}" cy="${milieu}" r="20" fill="${accent}"/><path d="M${X + 40} ${milieu}l7 8 14 -16" fill="none" stroke="${fond}" stroke-width="5" stroke-linecap="round"/>`,
+      `<line x1="${X}" x2="${X + L}" y1="${y + h + 8}" y2="${y + h + 8}" stroke="${encre}" stroke-opacity=".22" stroke-width="2"/><text x="${X + 10}" y="${milieu + 17}" font-family="${police}" font-size="50" font-weight="${st.police.graisse}" fill="${accent}">${i + 1}</text>`,
+      `${carte}<rect x="${X}" y="${y}" width="12" height="${h}" fill="${accent}"/>`,
+      `<rect x="${X}" y="${y}" width="${L}" height="${h}" rx="${Math.min(st.arrondi, 40)}" fill="none" stroke="${accent}" stroke-width="2.5"/><rect x="${X + 36}" y="${milieu - 11}" width="22" height="22" transform="rotate(45 ${X + 47} ${milieu})" fill="${accent}"/>`,
     ][st.puce] ?? carte;
-    texte += `<g data-l="${5 + i}">${puce}${ecrire(p.rangs, 166, y + 19, p.taille, 1.25, `font-weight="600" fill="${encre}"`)}</g>`;
+    texte += `<g data-l="${5 + i}">${puce}${ecrire(p.rangs, X + 94, y + 19, p.taille, 1.25, `font-weight="600" fill="${encre}"`)}</g>`;
     y += h + 16;
   });
   if (echelle < 1) texte = `<g transform="translate(${cx * (1 - echelle)} ${y0 * (1 - echelle)}) scale(${echelle})">${texte}</g>`;
@@ -108,6 +117,10 @@ export function visuel(d: Diapo): string {
     const debut = Math.max(0.12, (y0 - 330) / 1350);
     const fin = Math.min(0.92, (y0 + 40) / 1350);
     decor = `<g data-l="0"><image href="${d.photo}" x="0" y="0" width="1080" height="1350" preserveAspectRatio="xMidYMid slice"/><rect width="1080" height="1350" fill="url(#${id("v")})"/><rect width="1080" height="240" fill="url(#${id("t")})"/></g><defs><linearGradient id="${id("v")}" x1="0" y1="0" x2="0" y2="1"><stop offset="${debut}" stop-color="${fond}" stop-opacity="0"/><stop offset="${fin}" stop-color="${fond}" stop-opacity=".93"/><stop offset="1" stop-color="${fond}"/></linearGradient><linearGradient id="${id("t")}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${fond}" stop-opacity=".8"/><stop offset="1" stop-color="${fond}" stop-opacity="0"/></linearGradient></defs>`;
+  } else if (split) {
+    const px = photoDroite ? 600 : 0;
+    const bord = photoDroite ? 600 : 480;
+    decor = `<g data-l="0"><rect width="1080" height="1350" fill="${fond}"/><rect width="1080" height="1350" fill="url(#${id("h")})"/><image href="${d.photo}" x="${px}" y="0" width="480" height="1350" preserveAspectRatio="xMidYMid slice"/><rect x="${bord - (photoDroite ? 6 : 0)}" y="0" width="6" height="1350" fill="${accent}"/><rect x="${px}" width="480" height="260" fill="url(#${id("t")})"/></g><defs><linearGradient id="${id("t")}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${fond}" stop-opacity=".85"/><stop offset="1" stop-color="${fond}" stop-opacity="0"/></linearGradient></defs>`;
   } else if (pose === "arche") {
     const hImage = Math.max(380, Math.min(760, Math.round(y0) - 190));
     const b = 150 + hImage;

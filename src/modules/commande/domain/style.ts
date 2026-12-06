@@ -37,6 +37,8 @@ export interface Style {
   /** Alterne photo plein cadre et photo encadrée à partir de ce rang. */
   readonly rythme: number;
   readonly mouvement: number;
+  /** 1 : photo en colonne pleine hauteur, texte à côté (au lieu de photo en tête). */
+  readonly mise: number;
 }
 
 /** Une graine absente (anciennes créations) se déduit du texte. */
@@ -74,6 +76,7 @@ function styleCatalogue(n: number, format: string): Style {
     arrondi: [0, 14, 52][(n + Math.floor(n / 5)) % 3] ?? 52,
     rythme: Math.floor(n / 2) % 2,
     mouvement: n % 3,
+    mise: (n + Math.floor(n / 4)) % 3 === 0 ? 1 : 0,
   };
 }
 
@@ -110,7 +113,7 @@ export function styleDe(graine: number, format = ""): Style {
     couleurs: PALETTES[tirer(PALETTES.length)] ?? PALETTES[0],
     police: POLICES[tirer(POLICES.length)] ?? POLICES[0],
     cadre: tirer(5), decor: tirer(6), puce: tirer(4), centre: tirer(3) === 0,
-    arrondi: [0, 14, 52][tirer(3)] ?? 52, entete: tirer(3), rythme: tirer(2), mouvement: tirer(3),
+    arrondi: [0, 14, 52][tirer(3)] ?? 52, entete: tirer(3), rythme: tirer(2), mouvement: tirer(3), mise: tirer(3) === 0 ? 1 : 0,
   };
 }
 
