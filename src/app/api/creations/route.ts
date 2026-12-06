@@ -24,8 +24,9 @@ export async function POST(request: Request) {
   const problemes = validerBrief(brief);
   if (problemes.length) return erreur(problemes.join(" "), 400);
 
+  const testeur = estTesteur(user.email, process.env.EMAILS_TEST);
   try {
-    const r = await creerContenu(user.id, brief, estTesteur(user.email, process.env.EMAILS_TEST));
+    const r = await creerContenu(user.id, brief, testeur);
     // Avant paiement : seuls le titre et le sommaire quittent le serveur en clair.
     const apercu = { titre: r.contenu.titre, accroche: r.contenu.accroche, sommaire: r.contenu.blocs.map((x) => x.titre) };
     return NextResponse.json({ id: r.id, jeton: r.jeton, apercu, contenu: r.ouvert ? r.contenu : null });
@@ -36,7 +37,11 @@ export async function POST(request: Request) {
     if (error instanceof LlmRequestError && (error.status === 413 || error.status === 429)) {
       return erreur("Texte trop long ou IA saturée. Raccourcissez le texte ou réessayez dans une minute.", 429);
     }
-    if (error instanceof LlmRequestError) return erreur(`L'IA a refusé la demande (code ${error.status}).`, 502);
+    if (error instanceof LlmRequestError) {
+      // Le testeur voit la raison donnée par le fournisseur, pour pouvoir la corriger.
+      const detail = testeur ? ` Détail : ${error.message.replace(/^Le fournisseur IA a répondu \d+\. /, "").slice(0, 220)}` : "";
+      return erreur(`L'IA n'a pas pu répondre (code ${error.status}). Réessayez dans un instant.${detail}`, 502);
+    }
     return erreur("La création a échoué. Réessayez ; votre crédit n'a pas été retiré.", 500);
   }
 }
