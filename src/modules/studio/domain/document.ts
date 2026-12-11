@@ -1,5 +1,4 @@
 /** modèle de document à objets + rendu SVG déterministe. */
-import { createHash } from "node:crypto";
 
 export interface Box { x: number; y: number; w: number; h: number }
 export interface Font { family: string; size: number; weight: number; fill: string; anchor?: "start" | "middle" | "end"; tracking?: number; italic?: boolean; caps?: boolean }
@@ -72,4 +71,13 @@ export function rendre(d: Doc, photos: Record<string, string>): string {
 }
 
 /** Empreinte du rendu : un même document et les mêmes ressources donnent la même empreinte. */
-export const empreinte = (svg: string) => createHash("sha256").update(svg).digest("hex").slice(0, 16);
+export const empreinte = (svg: string): string => {
+  // Deux FNV-1a de 32 bits (graines différentes) : pur JS, identique dans le navigateur et sur le serveur.
+  let a = 0x811c9dc5, b = 0x9e3779b1;
+  for (let i = 0; i < svg.length; i++) {
+    const c = svg.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193) >>> 0;
+    b = Math.imul(b ^ c, 0x85ebca6b) >>> 0;
+  }
+  return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
+};
