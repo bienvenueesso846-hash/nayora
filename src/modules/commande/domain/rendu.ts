@@ -9,6 +9,7 @@ import { illustration } from "./art";
 import { scriptsVisuel } from "./scripts";
 import { PALETTES, graineDe, styleDe, urlPolices } from "./style";
 import { visuel } from "./visuel";
+import { afficheStudio, URL_POLICES_STUDIO } from "@/modules/studio/application/affiche";
 
 export interface Habillage {
   readonly format: string;
@@ -87,12 +88,16 @@ export function rendre(c: Contenu, h: Habillage): string {
   const numero = h.whatsapp.replace(/\D/g, "");
   const lien = /^https?:\/\//i.test(h.lien.trim()) ? h.lien.trim() : "";
   let corps: string;
+  // Affiche d'une seule image : le moteur Studio la dessine quand la photo porte sa grille d'analyse.
+  let studio: { svg: string; direction: string } | null = null;
 
   if (estVisuel(h.format)) {
     const carrousel = h.format === "carrousel";
     const total = carrousel ? c.blocs.length + 1 : 1;
     const commun = { marque: h.marque, contact: numero, total, style };
     const photo = (i: number) => photos[i % (photos.length || 1)];
+    const p0 = photos[0];
+    if (!carrousel && p0) studio = afficheStudio({ contenu: c, marque: h.marque, whatsapp: h.whatsapp, photo: p0, graine: c.graine ?? graineDe(h.marque + c.titre) });
     const pages = carrousel
       ? [
           visuel({ ...commun, rang: 0, surtitre: "", titre: c.titre, texte: c.accroche, points: [], bouton: "", photo: photo(0) }),
@@ -101,8 +106,8 @@ export function rendre(c: Contenu, h: Habillage): string {
             return visuel({ ...commun, rang: i + 1, surtitre: "", titre: b.titre, texte: b.points.length > 2 ? "" : b.texte, points: b.points.slice(0, 3), bouton: fin ? c.appel : "", photo: photo(i + 1) });
           }),
         ]
-      : [visuel({ ...commun, rang: 0, surtitre: c.blocs.length > 1 ? "" : (c.blocs[0]?.titre ?? ""), titre: c.titre, texte: c.accroche, points: c.blocs.flatMap((b) => b.points).slice(0, h.format === "flyer" ? 4 : 3), bouton: c.appel, photo: photo(0) })];
-    corps = pages.map((s, i) => `<div class="visuel">${s}<button onclick="png(${i})">Télécharger en PNG</button></div>`).join("") + `<p class="centre"><button onclick="pdf(this)">Télécharger en PDF${total > 1 ? " (toutes les images)" : ""}</button></p>`+(h.plan === "prestige" ? `<p class="centre"><button onclick="video(this)">Télécharger la vidéo animée</button></p>` : "");
+      : studio ? [studio.svg] : [visuel({ ...commun, rang: 0, surtitre: c.blocs.length > 1 ? "" : (c.blocs[0]?.titre ?? ""), titre: c.titre, texte: c.accroche, points: c.blocs.flatMap((b) => b.points).slice(0, h.format === "flyer" ? 4 : 3), bouton: c.appel, photo: photo(0) })];
+    corps = pages.map((s, i) => `<div class="visuel">${s}<button onclick="png(${i})">Télécharger en PNG</button></div>`).join("") + `<p class="centre"><button onclick="pdf(this)">Télécharger en PDF${total > 1 ? " (toutes les images)" : ""}</button></p>`+(h.plan === "prestige" && !studio ? `<p class="centre"><button onclick="video(this)">Télécharger la vidéo animée</button></p>` : "");
   } else {
     const contact = h.format === "pageVente"
       ? `<section class="contact"><h2>${echapper(c.appel)}</h2>${numero ? `<form onsubmit="event.preventDefault();location.href='https://wa.me/${numero}?text='+encodeURIComponent('Bonjour, je suis '+this.nom.value+'. '+this.msg.value)"><input name="nom" placeholder="Votre nom" required><textarea name="msg" placeholder="Votre message" required></textarea><button>Envoyer sur WhatsApp</button></form>` : ""}${lien ? `<p><a class="bouton" href="${echapper(lien)}">Visiter notre site</a></p>` : ""}</section>`
@@ -125,8 +130,8 @@ export function rendre(c: Contenu, h: Habillage): string {
   }
 
   const livre = !estVisuel(h.format) && estLivre(h.format, h.plan);
-  const script = estVisuel(h.format) ? scriptsVisuel(style) : livre ? SCRIPT_LIVRE : SCRIPT_REVELE;
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${echapper(c.titre)}</title><link rel="stylesheet" href="${urlPolices(style)}"><style>
+  const script = estVisuel(h.format) ? scriptsVisuel(style, studio ? URL_POLICES_STUDIO : undefined) : livre ? SCRIPT_LIVRE : SCRIPT_REVELE;
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${echapper(c.titre)}</title><link rel="stylesheet" href="${studio ? URL_POLICES_STUDIO : urlPolices(style)}"><style>
 :root{--f:${fond};--e:${encre};--a:${accent}}*{box-sizing:border-box}body{margin:0;background:var(--e);color:#1b1b1b;font:17px/1.7 Inter,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 h1,h2{font-family:"${style.police.titre}",${style.police.repli};line-height:1.1;letter-spacing:-.01em}h1{font-size:clamp(38px,9vw,76px);margin:18px 0}h2{color:var(--f);font-size:clamp(28px,5vw,40px);margin:.2em 0 .6em}
 .couverture{position:relative;min-height:92vh;display:flex;align-items:flex-end;overflow:hidden;color:var(--e);background:radial-gradient(90% 60% at 90% 0,${accent}77,transparent),var(--f)}

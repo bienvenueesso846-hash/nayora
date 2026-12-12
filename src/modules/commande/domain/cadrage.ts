@@ -151,18 +151,18 @@ export function trouverSujet(rgba: ArrayLike<number>, gl: number, gh: number): S
 
 /* ───────────── Transport dans l'URL de la photo ───────────── */
 
-const TAG = /^data:image\/(jpeg|png|webp);nayora=(\d+)\.(\d+)\.(\d+)\.(\d+)\.(\d+)\.(\d+);base64,/;
+const TAG = /^data:image\/(jpeg|png|webp);nayora=(\d+)\.(\d+)\.(\d+)\.(\d+)\.(\d+)\.(\d+)(?:;grille=[A-Za-z0-9_-]+)?;base64,/;
 
 /** Ajoute dimensions et sujet (en millièmes) au type MIME de l'URL de données. */
-export function marquerPhoto(url: string, l: number, h: number, s: Sujet): string {
-  const m = /^data:image\/(jpeg|png|webp)(?:;nayora=[\d.]+)?;base64,/.exec(url);
+export function marquerPhoto(url: string, l: number, h: number, s: Sujet, grille?: string): string {
+  const m = /^data:image\/(jpeg|png|webp)(?:;nayora=[\d.]+)?(?:;grille=[A-Za-z0-9_-]+)?;base64,/.exec(url);
   if (!m) return url;
   const k = (v: number) => Math.max(0, Math.min(1000, Math.round(v * 1000)));
-  return `data:image/${m[1]};nayora=${l}.${h}.${k(s.x0)}.${k(s.y0)}.${k(s.x1)}.${k(s.y1)};base64,${url.slice(m[0].length)}`;
+  return `data:image/${m[1]};nayora=${l}.${h}.${k(s.x0)}.${k(s.y0)}.${k(s.x1)}.${k(s.y1)}${grille ? `;grille=${grille}` : ""};base64,${url.slice(m[0].length)}`;
 }
 
 /** URL sans marque, pour les formats qui l'ignorent (Word, PDF). */
-export const sansMarque = (url: string): string => url.replace(/^(data:image\/[a-z]+);nayora=[\d.]+;base64,/, "$1;base64,");
+export const sansMarque = (url: string): string => url.replace(/^(data:image\/[a-z]+);nayora=[\d.]+(?:;grille=[A-Za-z0-9_-]+)?;base64,/, "$1;base64,");
 
 /** Dimensions lues dans l'en-tête JPEG (photos non marquées, anciennes créations). */
 function dimensionsEntete(url: string): { l: number; h: number } | null {
