@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { Contenu } from "@/modules/commande/domain/contenu";
 import { marquerPhoto, trouverSujet } from "@/modules/commande/domain/cadrage";
+import { encoderGrille, LARGEUR_MINIATURE } from "@/modules/studio/application/affiche";
 import { COUTS, FORMATS, MOTS_MAX, PLANS, compterMots, formatsDuPlan, validerBrief, type Brief, type PlanId } from "@/modules/commande/domain/offre";
 import { SEUIL_MOTS, decouper } from "@/modules/commande/domain/long";
 import { NB_MODELES, graineModele } from "@/modules/commande/domain/style";
@@ -64,7 +65,22 @@ async function reduire(fichier: File): Promise<string> {
     if (!ctx) return url;
     ctx.drawImage(toile, 0, 0, mini.width, mini.height);
     const sujet = trouverSujet(ctx.getImageData(0, 0, mini.width, mini.height).data, mini.width, mini.height);
-    return marquerPhoto(url, toile.width, toile.height, sujet);
+    // Grille d'analyse du moteur Studio (cadrage et contrôle qualité des affiches) : elle voyage dans l'URL de la photo.
+    let grille: string | undefined;
+    try {
+      const g = document.createElement("canvas");
+      const kg = LARGEUR_MINIATURE / Math.max(toile.width, toile.height);
+      g.width = Math.max(8, Math.round(toile.width * kg));
+      g.height = Math.max(8, Math.round(toile.height * kg));
+      const cg = g.getContext("2d", { willReadFrequently: true });
+      if (cg) {
+        cg.drawImage(toile, 0, 0, g.width, g.height);
+        grille = encoderGrille(cg.getImageData(0, 0, g.width, g.height).data, g.width, g.height);
+      }
+    } catch {
+      grille = undefined;
+    }
+    return marquerPhoto(url, toile.width, toile.height, sujet, grille);
   } catch {
     return url;
   }

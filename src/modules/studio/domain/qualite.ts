@@ -116,7 +116,8 @@ export function controler(d: Doc, a: Analyse, g: Grille, brief: Brief): Probleme
   // 6 — global : contraste, part de photo
   for (const t of textes) { if (t.role === "ghost") continue; const bg = luminanceSous(d, a, g, t), c = ratio(lumH(t.font.fill), bg), grand = t.font.size >= 48 || (t.font.size >= 36 && t.font.weight >= 700); if (c < (grand ? 3 : 4.5)) add(6, "erreur", "CONTRASTE", `« ${t.lines[0]} » : contraste ${c.toFixed(1)}:1 (minimum ${grand ? 3 : 4.5}:1).`, t.id); }
   const part = heros.reduce((s, h) => s + h.box.w * h.box.h, 0) / (d.canvas.w * d.canvas.h), [mn, mx] = d.meta.direction.partPhoto;
-  if (part < mn - 0.02 || part > mx + 0.02) add(6, "erreur", "PART_PHOTO", `Photo = ${(part * 100).toFixed(0)} % du canevas, hors de la plage ${mn * 100}–${mx * 100} % de cette direction.`);
+  if (part < mn - 0.02 && d.meta.ajustee) add(6, "avertissement", "PART_PHOTO", `Photo = ${(part * 100).toFixed(0)} % du canevas : sa forme (portrait) ne permet pas plus sans la couper.`);
+  else if (part < mn - 0.02 || part > mx + 0.02) add(6, "erreur", "PART_PHOTO", `Photo = ${(part * 100).toFixed(0)} % du canevas, hors de la plage ${mn * 100}–${mx * 100} % de cette direction.`);
   else if (part < 0.5) add(6, "avertissement", "PART_PHOTO", `Photo = ${(part * 100).toFixed(0)} % : la photo doit rester le héros.`);
   const taillePrix = Math.max(0, ...textes.filter((t) => t.role === "price").map((t) => t.font.size)), grandsAutres = textes.filter((t) => t.role !== "price" && t.role !== "ghost").map((t) => t.font.size);
   if (taillePrix < 60 && taillePrix < Math.max(...grandsAutres)) add(6, "avertissement", "HIERARCHIE", "Le prix est moins visible que le titre.");

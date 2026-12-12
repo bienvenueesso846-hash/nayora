@@ -33,7 +33,7 @@ export function palette(a: Analyse) {
 /** Place la photo dans un cadre sans couper le sujet (réutilise le placement du moteur actuel). */
 function vue(a: Analyse, cadre: Box, zone?: { x0: number; y0: number; x1: number; y1: number }) {
   const q = placer({ src: "", l: a.dims.l, h: a.dims.h, sujet: a.sujet }, { l: cadre.w, h: cadre.h }, { zone, marge: 0.04, zoomMax: 1.25 });
-  return { view: { x: -q.x / q.l, y: -q.y / q.h, w: cadre.w / q.l, h: cadre.h / q.h }, fond: q.fond, echelle: q.echelle };
+  return { view: { x: -q.x / q.l, y: -q.y / q.h, w: cadre.w / q.l, h: cadre.h / q.h }, fond: q.fond, echelle: q.echelle, pose: { x: q.x, y: q.y, w: q.l, h: q.h } };
 }
 export function sujetDansDoc(img: ImageObj, a: Analyse) {
   const m = (u: number, v: number) => ({ x: img.box.x + ((u - img.view.x) / img.view.w) * img.box.w, y: img.box.y + ((v - img.view.y) / img.view.h) * img.box.h });
@@ -67,7 +67,17 @@ export function composer(dir: Direction, brief: Brief, a: Analyse, assetId: stri
     meta: { direction: { id: dir, nom: "", justification: [], partPhoto: [0, 1] }, brief: JSON.stringify([brief.marque, brief.prix.valeur]) },
     history: [{ rev: 1, auteur: "moteur", action: `composer:${dir}` }],
   };
-  const hero = (box: Box, extra: Partial<ImageObj> = {}, zone?: Parameters<typeof vue>[2]): ImageObj => { const v = vue(a, box, zone); return { id: "hero", kind: "image", role: "hero", asset: assetId, box, view: v.view, backdrop: v.fond ? "blur" : undefined, ...extra }; };
+    // Quand la photo entière ne remplit pas le cadre sans couper le produit, le cadre se resserre autour d'elle
+  // (jamais de fond flou : il fait amateur et n'ajoute aucune information).
+  const hero = (cadre: Box, extra: Partial<ImageObj> = {}, zone?: Parameters<typeof vue>[2]): ImageObj => {
+    const v = vue(a, cadre, zone);
+    if (!v.fond) return { id: "hero", kind: "image", role: "hero", asset: assetId, box: cadre, view: v.view, ...extra };
+    doc.meta.ajustee = true;
+    const P = { x: cadre.x + v.pose.x, y: cadre.y + v.pose.y, w: v.pose.w, h: v.pose.h };
+    const x0 = Math.max(cadre.x, P.x), y0 = Math.max(cadre.y, P.y), x1 = Math.min(cadre.x + cadre.w, P.x + P.w), y1 = Math.min(cadre.y + cadre.h, P.y + P.h);
+    const box = { x: Math.round(x0), y: Math.round(y0), w: Math.round(x1 - x0), h: Math.round(y1 - y0) };
+    return { id: "hero", kind: "image", role: "hero", asset: assetId, box, view: { x: (x0 - P.x) / P.w, y: (y0 - P.y) / P.h, w: (x1 - x0) / P.w, h: (y1 - y0) / P.h }, ...extra };
+  };
   const L = (id: string, name: string, objects: Obj[]): Layer => ({ id, name, visible: true, locked: false, objects });
   const sans = (size: number, fill: string, w = 600, o: Partial<Font> = {}): Font => ({ family: "DM Sans", size, weight: w, fill, ...o });
 
@@ -157,10 +167,13 @@ export function composer(dir: Direction, brief: Brief, a: Analyse, assetId: stri
     const fp: Font = { family: "Anton", size: 190, weight: 400, fill: P.accentFonce };
     const pf = ajuster(prix, 480, 1, 190, 90, fp);
     const lab: Obj[] = [];
+    let yEt = 1010;
     for (const [i, e] of brief.etiquettes.slice(0, 3).entries()) {
-      const f = sans(32, P.encre, 600); const y = 1010 + i * 66, x0 = 640;
-      lab.push(T("label", { x: x0, y, w: 420, h: 36 }, [e], f));
+      // Étiquette longue : deux lignes plutôt qu'un corps réduit (32 px minimum, lisible sur téléphone).
+      const f = sans(32, P.encre, 600); const x0 = 640, y = yEt, lg = ajuster(e, 380, 2, 32, 32, f).lines, hh = lg.length * 32 * 1.08;
+      lab.push(T("label", { x: x0, y, w: 400, h: hh }, lg, f));
       lab.push({ id: `lead${i}`, kind: "line", role: "leader", x1: x0 - 12, y1: y + 20, x2: anc[i]!.x, y2: anc[i]!.y, stroke: P.accentFonce, w: 2, dot: true });
+      yEt += hh + 26;
     }
     doc.layers = [
       L("L1", "Photo", [{ id: "decale", kind: "shape", role: "decor", shape: "rect", box: { x: box.x + 28, y: box.y + 28, w: box.w, h: box.h }, fill: P.accentFonce, rot, radius: 18 }, h]),

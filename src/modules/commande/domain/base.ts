@@ -3,7 +3,7 @@
 export const echapper = (s: string): string =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 
-export const photosSures = (p: string[]) => p.filter((u) => /^data:image\/(jpeg|png|webp)(;nayora=[\d.]+)?;base64,[A-Za-z0-9+/=]+$/.test(u));
+export const photosSures = (p: string[]) => p.filter((u) => /^data:image\/(jpeg|png|webp)(;nayora=[\d.]+)?(;grille=[A-Za-z0-9_-]+)?;base64,[A-Za-z0-9+/=]+$/.test(u));
 
 export function lignes(texte: string, parLigne: number): string[] {
   const sortie: string[] = [];
