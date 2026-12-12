@@ -21,7 +21,7 @@ export interface Doc {
   assets: Record<string, { kind: "image"; ref: string; w: number; h: number; sha: string; subject: { x0: number; y0: number; x1: number; y1: number } }>;
   gradients: Gradient[];
   layers: Layer[];
-  meta: { direction: { id: string; nom: string; justification: string[]; partPhoto: [number, number] }; brief: string };
+  meta: { direction: { id: string; nom: string; justification: string[]; partPhoto: [number, number] }; brief: string; /** Atouts du brief qui n'ont pas trouvé de place : jamais perdus en silence. */ omises?: string[] };
   history: { rev: number; auteur: "moteur" | "client"; action: string }[];
 }
 

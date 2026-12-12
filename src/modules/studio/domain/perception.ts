@@ -1,5 +1,6 @@
 /** Photo Intelligence : mesures techniques, couleurs, sujet, zones libres. */
 import { trouverSujet, type Sujet } from "./sujet";
+import { cartePerception, type CarteSortie } from "./carte";
 
 export interface Grille { w: number; h: number; iw: number; ih: number; rgba: number[]; sha: string }
 export interface Zone { nom: "gauche" | "droite" | "haut" | "bas"; x0: number; y0: number; x1: number; y1: number; aire: number; agitation: number }
@@ -8,6 +9,8 @@ export interface Analyse {
   technique: { nettete: number; exposition: number; contraste: number; ecrete: number };
   palette: { hex: string; part: number; lum: number }[];
   sujet: Sujet;
+  /** Objets, peau et zones à protéger : estimation géométrique, jamais une segmentation. */
+  carte: CarteSortie;
   zones: Zone[];
   score: { technique: number; lisibilite: number; composition: number; global: number; fiabilite: "elevee" | "moyenne" | "faible" };
   verdict: string[];
@@ -47,6 +50,7 @@ export function analyser(g: Grille): Analyse {
   const ecrete = lums.filter((v) => v < 8 || v > 247).length / lums.length;
   const net = nettete(g);
   const sujet = trouverSujet(g.rgba, g.w, g.h);
+  const carte = cartePerception(g.rgba, g.w, g.h);
 
   // Agitation locale : gradient moyen d'une zone (0 = uni, 1 = très chargé).
   const grad = (x: number, y: number) => { const i = (y * g.w + x) * 4, j = i + 4, k = i + g.w * 4; return Math.min(1, (Math.abs(lums[y * g.w + x]! - lums[y * g.w + Math.min(g.w - 1, x + 1)]!) + Math.abs(lums[y * g.w + x]! - lums[Math.min(g.h - 1, y + 1) * g.w + x]!)) / 60); void j; void k; };
@@ -74,7 +78,7 @@ export function analyser(g: Grille): Analyse {
   return {
     dims: { l: g.iw, h: g.ih, ratio: +(g.iw / g.ih).toFixed(3) },
     technique: { nettete: +net.toFixed(1), exposition: +moy.toFixed(1), contraste: +sd.toFixed(1), ecrete: +ecrete.toFixed(3) },
-    palette: palette(g), sujet, zones,
+    palette: palette(g), sujet, carte, zones,
     score: { technique: +technique.toFixed(2), lisibilite: +lisibilite.toFixed(2), composition: +composition.toFixed(2), global: +global.toFixed(2), fiabilite },
     verdict,
   };
