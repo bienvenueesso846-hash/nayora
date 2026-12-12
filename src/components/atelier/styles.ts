@@ -35,4 +35,18 @@ body{margin:0;background:#0a0b10}
 .atelier .erreur{color:#ff9d8c;margin:8px 0}
 .atelier .exports{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .atelier .exports .secondaire{margin-top:0}
+
+.atelier .ligne{display:flex;gap:8px;align-items:center}
+.atelier .toile{position:relative;width:100%;max-width:540px;margin:10px auto;background:#000;border-radius:8px;overflow:hidden}
+.atelier .toile .rendu,.atelier .toile .rendu svg{width:100%;height:100%;display:block}
+.atelier .toile .calque{position:absolute;inset:0;width:100%;height:100%;outline:none}
+.atelier .barre-edition{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.atelier .barre-edition .secondaire{margin-top:0}
+.atelier textarea,.atelier select,.atelier input[type=number]{width:100%;margin-top:5px;font:inherit;color:inherit;background:#14161f;border:1px solid #ffffff2e;border-radius:12px;padding:12px}
+.atelier .verif-prix{margin-top:14px}
+@media (max-width:600px){
+.atelier{padding:20px 8px 80px}
+.atelier .detail{padding:4px 8px 16px;border-radius:12px}
+.atelier .toile{max-width:none;border-radius:4px}
+}
 `;

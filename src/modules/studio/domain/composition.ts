@@ -47,6 +47,14 @@ const nb = (lines: string[], f: Font, lh = 1.08) => ({ w: Math.max(...lines.map(
 
 export type Direction = "editorial" | "commercial" | "contemporain";
 
+type R = { x: number; y: number; w: number; h: number };
+/** Zones protégées (objets et peau estimés) projetées dans le canevas, d'après la vue de chaque photo. */
+export function zonesProtegees(img: ImageObj, a: Analyse): R[] {
+  const m = (u: number, v: number) => ({ x: img.box.x + ((u - img.view.x) / img.view.w) * img.box.w, y: img.box.y + ((v - img.view.y) / img.view.h) * img.box.h });
+  const src = a.carte.protege.length ? a.carte.protege : [a.sujet];
+  return src.map((z) => { const p0 = m(z.x0, z.y0), p1 = m(z.x1, z.y1); return { x: p0.x, y: p0.y, w: p1.x - p0.x, h: p1.y - p0.y }; });
+}
+
 export function composer(dir: Direction, brief: Brief, a: Analyse, assetId: string, ref: string, graine = 0): Doc {
   seq = 0;
   const P = palette(a), prix = formatPrix(brief.prix), W = 1080, H = 1350;
@@ -63,89 +71,109 @@ export function composer(dir: Direction, brief: Brief, a: Analyse, assetId: stri
   const L = (id: string, name: string, objects: Obj[]): Layer => ({ id, name, visible: true, locked: false, objects });
   const sans = (size: number, fill: string, w = 600, o: Partial<Font> = {}): Font => ({ family: "DM Sans", size, weight: w, fill, ...o });
 
+  const omises: string[] = [];
+  const brand = (x: number, y: number, fill: string) => T("brand", { x, y, w: 700, h: 36 }, [brief.marque], sans(32, fill, 700, { caps: true, tracking: 6 }));
+
   if (dir === "editorial") {
-    doc.meta.direction = { id: dir, nom: "Editorial Luxury", partPhoto: [0.9, 1], justification: [
-      "La photo occupe tout le cadre : le produit est le seul décor.", `Le sujet n'est pas séparable du fond (fiabilité ${a.score.fiabilite}) : photo entière conservée${a.score.fiabilite === "faible" ? ", fond flouté pour combler le format portrait" : ""}.`,
-      "Texte réduit à une accroche, un prix et une ligne de contact, posés sur un voile dégradé bas.", "Typographie à empattements, aucun encadré : sobriété éditoriale."] };
+    doc.meta.direction = { id: dir, nom: "Editorial Luxury", partPhoto: [0.5, 0.62], justification: [
+      "La photo est présentée entière, dans un cadre fin : le produit est seul dans l'image, aucun texte ne passe dessus.",
+      `Le sujet n'est pas séparé du fond (méthode : estimation géométrique, fiabilité ${a.score.fiabilite}) : la photo reste intacte${a.score.fiabilite === "faible" ? ", fond flouté pour combler le format" : ""}.`,
+      "Le texte occupe un espace dédié sous la photo : accroche en serif, prix en italique, une ligne de contact.", "Typographie à empattements et filet de laiton : sobriété de magazine."] };
     doc.canvas.bg = P.nuit2;
-    doc.gradients.push({ id: "voile", from: P.nuit2, to: P.nuit2, fromOpacity: 0, toOpacity: 0.94 });
-    const h = hero({ x: 0, y: 0, w: W, h: H }, {}, { x0: 0, y0: 0.05, x1: 1, y1: 0.75 });
-    const ft: Font = { family: "Cardo", size: 96, weight: 700, fill: P.papier };
-    const t = ajuster(brief.accroche, 920, 2, 96, 56, ft);
-    const lh = t.size * 1.06, bottom = 1000;
-    const tt = T("title", { x: 64, y: bottom - t.lines.length * lh, w: 920, h: t.lines.length * lh }, t.lines, { ...ft, size: t.size });
+    const hb: Box = { x: 48, y: 96, w: 984, h: 820 };
+    const h = hero(hb);
+    const ft: Font = { family: "Cardo", size: 84, weight: 700, fill: P.papier };
+    const t = ajuster(brief.accroche, 960, 2, 84, 52, ft);
+    const lh = t.size * 1.06;
+    const tt = T("title", { x: 60, y: 950, w: 960, h: t.lines.length * lh }, t.lines, { ...ft, size: t.size });
     tt.lineHeight = 1.06;
-    const pr = T("price", { x: 64, y: 1060, w: 700, h: 90 }, [`dès ${prix}`], { family: "Cardo", size: 84, weight: 400, fill: P.accent, italic: true }, { bind: "brief.prix" });
+    const yPrix = 950 + t.lines.length * lh + 18;
+    const pr = T("price", { x: 60, y: yPrix, w: 700, h: 90 }, [`dès ${prix}`], { family: "Cardo", size: 76, weight: 400, fill: P.accent, italic: true }, { bind: "brief.prix" });
     doc.layers = [
+      L("L0", "Cadre", [{ id: "cadre", kind: "shape", role: "decor", shape: "rect", box: { x: 32, y: 80, w: 1016, h: 852 }, fill: "none", stroke: P.accent, strokeW: 2 }]),
       L("L1", "Photo", [h]),
-      L("L2", "Voile", [{ id: "voile", kind: "shape", role: "scrim", shape: "rect", box: { x: 0, y: 560, w: W, h: 790 }, fill: "url(#voile)" }]),
       L("L3", "Texte", [
-        T("brand", { x: 64, y: 64, w: 700, h: 36 }, [brief.marque], sans(28, P.papier, 600, { caps: true, tracking: 7 })),
-        tt, pr,
-        { id: "filet", kind: "line", role: "decor", x1: 64, y1: 1190, x2: 244, y2: 1190, stroke: P.accent, w: 3 },
-        T("cta", { x: 64, y: 1216, w: 950, h: 40 }, [`${brief.cta}  ·  ${brief.contact}`], sans(32, P.papier, 500)),
+        brand(60, 38, P.papier), tt, pr,
+        { id: "filet", kind: "line", role: "decor", x1: 60, y1: 1240, x2: 240, y2: 1240, stroke: P.accent, w: 3 },
+        T("cta", { x: 60, y: 1256, w: 960, h: 40 }, [`${brief.cta}  ·  ${brief.contact}`], sans(32, P.papier, 500)),
       ]),
     ];
   } else if (dir === "commercial") {
     doc.meta.direction = { id: dir, nom: "Commercial Impact", partPhoto: [0.6, 0.72], justification: [
-      "La photo reste en haut, large, pour que le produit soit reconnu avant tout texte.", "Le prix est un sceau placé à cheval sur la photo et le bandeau : lisible en une seconde.",
+      "La photo reste en haut, large, pour que le produit soit reconnu avant tout texte.", "Le prix est un sceau posé dans le bandeau, hors de la photo : lisible en une seconde sans masquer le produit.",
       "Le bandeau bas regroupe titre, atouts et action ; rien ne chevauche le sujet.", "Couleur d'accent tirée de la photo, bandeau sombre pour un contraste maximal."] };
     doc.canvas.bg = P.nuit2;
     const hb = { x: 0, y: 0, w: W, h: 860 };
     const h = hero(hb);
-    const fb: Font = { family: "Archivo Black", size: 64, weight: 900, fill: P.papier, caps: true };
-    const t = ajuster(brief.accroche, 640, 2, 64, 36, fb);
-    const tt = T("title", { x: 56, y: 904, w: 640, h: t.lines.length * t.size * 1.06 }, t.lines, { ...fb, size: t.size }); tt.lineHeight = 1.06;
-    const chips: Obj[] = []; let cx = 56;
+    const fb: Font = { family: "Archivo Black", size: 56, weight: 900, fill: P.papier, caps: true };
+    const t = ajuster(brief.accroche, 660, 2, 56, 36, fb);
+    const tt = T("title", { x: 56, y: 896, w: 660, h: t.lines.length * t.size * 1.06 }, t.lines, { ...fb, size: t.size }); tt.lineHeight = 1.06;
+    const chips: Obj[] = []; let cx = 56, rang = 0;
+    const yChips = 896 + t.lines.length * t.size * 1.06 + 22;
     for (const [i, e] of brief.etiquettes.slice(0, 3).entries()) {
-      const f = sans(28, P.papier, 600); const w = largeur(e, f) + 44; if (cx + w > 1024) break;
-      chips.push({ id: `chipb${i}`, kind: "shape", role: "decor", shape: "rect", box: { x: cx, y: 1070, w, h: 58 }, fill: "none", stroke: P.accent, strokeW: 2, radius: 29 });
-      chips.push(T("label", { x: cx + 22, y: 1082, w: w - 44, h: 34 }, [e], f)); cx += w + 14;
+      const f = sans(32, P.papier, 600); const w = largeur(e, f) + 44;
+      if (cx + w > 716) { rang++; cx = 56; }
+      if (rang > 1 || cx + w > 716) { omises.push(e); continue; }
+      const y = yChips + rang * 64;
+      chips.push({ id: `chipb${i}`, kind: "shape", role: "decor", shape: "rect", box: { x: cx, y, w, h: 54 }, fill: "none", stroke: P.accent, strokeW: 2, radius: 27 });
+      chips.push(T("label", { x: cx + 22, y: y + 9, w: w - 44, h: 36 }, [e], f)); cx += w + 14;
     }
+    // La marque va en haut à gauche si cette zone de la photo est libre de produit et de visage estimés ;
+    // sinon elle descend dans le bandeau : une marque ne recouvre jamais le produit.
+    const bf = sans(32, P.papier, 700, { caps: true, tracking: 6 }), bw = largeur(brief.marque.toUpperCase(), bf);
+    const zp = zonesProtegees(h, a), cand = { x: 56, y: 48, w: bw, h: 40 };
+    const libre = !zp.some((z) => Math.max(0, Math.min(cand.x + cand.w, z.x + z.w) - Math.max(cand.x, z.x)) * Math.max(0, Math.min(cand.y + cand.h, z.y + z.h) - Math.max(cand.y, z.y)) > 0);
+    const brandLibre = libre ? brand(56, 48, P.papier) : brand(56, 1276, P.papier);
     doc.layers = [
       L("L1", "Photo", [h]),
       L("L2", "Bandeau", [{ id: "bandeau", kind: "shape", role: "panel", shape: "rect", box: { x: 0, y: 860, w: W, h: 490 }, fill: P.nuit }]),
       L("L3", "Prix", [
-        { id: "sceau", kind: "shape", role: "decor", shape: "star", box: { x: 742, y: 690, w: 300, h: 300 }, fill: P.accent, shadow: true, rot: 8 },
-        T("label", { x: 742, y: 770, w: 300, h: 40 }, ["dès"], { family: "DM Sans", size: 34, weight: 700, fill: P.nuit, anchor: "middle" }, { rot: 8, container: "sceau" }),
-        T("price", { x: 742, y: 806, w: 300, h: 90 }, [prix], { family: "Archivo Black", size: 62, weight: 900, fill: P.nuit, anchor: "middle" }, { bind: "brief.prix", rot: 8, container: "sceau" }),
+        { id: "sceau", kind: "shape", role: "decor", shape: "star", box: { x: 760, y: 884, w: 270, h: 270 }, fill: P.accent, shadow: true, rot: 8 },
+        T("label", { x: 760, y: 958, w: 270, h: 40 }, ["dès"], { family: "DM Sans", size: 32, weight: 700, fill: P.nuit, anchor: "middle" }, { rot: 8, container: "sceau" }),
+        T("price", { x: 760, y: 996, w: 270, h: 80 }, [prix], { family: "Archivo Black", size: 48, weight: 900, fill: P.nuit, anchor: "middle" }, { bind: "brief.prix", rot: 8, container: "sceau" }),
       ]),
-      L("L4", "Texte", [T("brand", { x: 56, y: 56, w: 600, h: 34 }, [brief.marque], { ...sans(26, P.papier, 700, { caps: true, tracking: 6 }) }), tt, ...chips,
-        { id: "cta-fond", kind: "shape", role: "panel", shape: "rect", box: { x: 56, y: 1170, w: 968, h: 108 }, fill: P.accent, radius: 54 },
-        T("cta", { x: 56, y: 1196, w: 968, h: 50 }, [`${brief.cta} · ${brief.contact}`], { family: "DM Sans", size: 38, weight: 800, fill: P.nuit, anchor: "middle" })]),
+      L("L4", "Texte", [brandLibre, tt, ...chips,
+        { id: "cta-fond", kind: "shape", role: "panel", shape: "rect", box: { x: 56, y: 1174, w: 968, h: 90 }, fill: P.accent, radius: 45 },
+        T("cta", { x: 56, y: 1196, w: 968, h: 50 }, [`${brief.cta} · ${brief.contact}`], { family: "DM Sans", size: 36, weight: 800, fill: P.nuit, anchor: "middle" })]),
     ];
   } else {
-    doc.meta.direction = { id: dir, nom: "Contemporary Art Direction", partPhoto: [0.4, 0.6], justification: [
-      "La photo devient un objet posé et incliné (carte à ombre portée) sur un fond clair : composition asymétrique.", "Un mot géant en filigrane donne l'échelle sans concurrencer le produit.",
-      "Les atouts sont reliés au produit par des traits fins : le client voit l'objet et son explication en même temps.", "Le prix en chiffres condensés géants occupe le bas gauche, l'action le bas droit."] };
+    doc.meta.direction = { id: dir, nom: "Contemporary Art Direction", partPhoto: [0.38, 0.55], justification: [
+      "La photo devient un objet posé et incliné (carte à ombre portée) sur un fond clair : composition asymétrique.",
+      "Les atouts sont reliés au produit par des traits fins : le client voit l'objet et son explication en même temps. Les points d'ancrage sont des positions estimées sur la photo, pas des détails détectés.",
+      "Le prix en chiffres condensés géants occupe le bas gauche, l'action en bas.", "Aucun décor typographique : seul le produit, son prix et ses atouts."] };
     doc.canvas.bg = P.papier;
     const rot = graine % 2 ? 3 : -3;
-    const box: Box = { x: 120, y: 200, w: 840, h: 740 };
+    const box: Box = { x: 120, y: 280, w: 840, h: 640 };
     const h = hero(box, { rot, shadow: true, radius: 18 });
     const centre = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
     const rotP = (x: number, y: number) => { const r = (rot * Math.PI) / 180, dx = x - centre.x, dy = y - centre.y; return { x: centre.x + dx * Math.cos(r) - dy * Math.sin(r), y: centre.y + dx * Math.sin(r) + dy * Math.cos(r) }; };
     const sj = sujetDansDoc(h, a);
-    const anc = [0.78, 0.5, 0.22].map((u, i) => rotP(sj.x + sj.w * u, sj.y + sj.h * (0.7 + 0.08 * i)));
+    // Ancrages : trois points sur la photo, tous à droite du prix, pour que les traits montent vers la gauche
+    // sans jamais traverser un texte (les étiquettes sont à droite, le prix à gauche). Positions estimées.
+    const anc = [0, 1, 2].map((i) => { const p = rotP(box.x + box.w * (0.62 - 0.07 * i), box.y + box.h * (0.86 - 0.12 * i)); return { x: Math.min(p.x, 600), y: p.y }; });
+    void sj;
     const ft: Font = { family: "DM Sans", size: 54, weight: 800, fill: P.encre, caps: true };
-    const t = ajuster(brief.accroche, 900, 2, 54, 40, ft);
+    const t = ajuster(brief.accroche, 960, 2, 54, 40, ft);
+    const fp: Font = { family: "Anton", size: 190, weight: 400, fill: P.accentFonce };
+    const pf = ajuster(prix, 480, 1, 190, 90, fp);
     const lab: Obj[] = [];
     for (const [i, e] of brief.etiquettes.slice(0, 3).entries()) {
-      const f = sans(30, P.encre, 600); const y = 1030 + i * 62, x0 = 600;
-      lab.push(T("label", { x: x0, y, w: 440, h: 36 }, [e], f));
+      const f = sans(32, P.encre, 600); const y = 1010 + i * 66, x0 = 640;
+      lab.push(T("label", { x: x0, y, w: 420, h: 36 }, [e], f));
       lab.push({ id: `lead${i}`, kind: "line", role: "leader", x1: x0 - 12, y1: y + 20, x2: anc[i]!.x, y2: anc[i]!.y, stroke: P.accentFonce, w: 2, dot: true });
     }
     doc.layers = [
-      L("L0", "Filigrane", [T("ghost", { x: -16, y: 150, w: 1100, h: 400 }, [brief.produit.split(" ")[0]!.slice(0, 7)], { family: "Anton", size: 400, weight: 400, fill: P.accentFonce, caps: true }, { opacity: 0.13 })]),
       L("L1", "Photo", [{ id: "decale", kind: "shape", role: "decor", shape: "rect", box: { x: box.x + 28, y: box.y + 28, w: box.w, h: box.h }, fill: P.accentFonce, rot, radius: 18 }, h]),
       L("L2", "Texte", [
-        T("brand", { x: 60, y: 54, w: 700, h: 30 }, [brief.marque], sans(26, P.encre, 700, { caps: true, tracking: 6 })),
-        T("title", { x: 60, y: 90, w: 900, h: t.lines.length * t.size * 1.06 }, t.lines, { ...ft, size: t.size }),
-        T("label", { x: 60, y: 968, w: 300, h: 40 }, ["dès"], { family: "DM Sans", size: 38, weight: 700, fill: P.encre }),
-        T("price", { x: 60, y: 1020, w: 520, h: 210 }, [prix], { family: "Anton", size: 200, weight: 400, fill: P.accentFonce }, { bind: "brief.prix" }),
-        T("cta", { x: 60, y: 1260, w: 960, h: 40 }, [`${brief.cta} · ${brief.contact}`], sans(30, P.encre, 700)),
+        brand(60, 40, P.encre),
+        T("title", { x: 60, y: 90, w: 960, h: t.lines.length * t.size * 1.06 }, t.lines, { ...ft, size: t.size }),
+        T("label", { x: 60, y: 972, w: 300, h: 40 }, ["dès"], { family: "DM Sans", size: 34, weight: 700, fill: P.encre }),
+        T("price", { x: 60, y: 1022, w: 480, h: pf.size * 1.1 }, pf.lines, { ...fp, size: pf.size }, { bind: "brief.prix" }),
+        T("cta", { x: 60, y: 1268, w: 960, h: 40 }, [`${brief.cta} · ${brief.contact}`], sans(32, P.encre, 700)),
         ...lab,
       ]),
     ];
   }
+  if (omises.length) doc.meta.omises = omises;
   return doc;
 }

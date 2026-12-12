@@ -4,7 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Brief, Direction } from "@/modules/studio/domain/composition";
 import type { Grille } from "@/modules/studio/domain/perception";
 import { empreinteGrille, produire, type Production } from "@/modules/studio/application/produire";
-import { chargerPhoto, svgAvecPolices, svgVersPng, telecharger, urlSvg, type PhotoChargee } from "./export";
+import { controler } from "@/modules/studio/domain/qualite";
+import { rendre, type Doc } from "@/modules/studio/domain/document";
+import { Editeur } from "./Editeur";
+import { chargerPhoto, cssPolices, svgAvecPolices, svgVersPng, telecharger, urlSvg, type PhotoChargee } from "./export";
 import { CSS } from "./styles";
 
 interface Champs {
@@ -41,11 +44,32 @@ export function Atelier() {
   const [occupe, setOccupe] = useState("");
   const [erreur, setErreur] = useState("");
   const [notePolices, setNotePolices] = useState("");
+  // Prix présent sur la photo : jamais deviné. « inconnu » bloque l'export tant que le client n'a pas répondu.
+  const [prixPhoto, setPrixPhoto] = useState<"inconnu" | "aucun" | "oui">("inconnu");
+  const [prixLu, setPrixLu] = useState("");
+  const [edites, setEdites] = useState<Partial<Record<Direction, Doc>>>({});
+  const [lot, setLot] = useState(0);
   const dernier = useRef(0);
 
   const courant = useMemo(() => prod?.propositions.find((p) => p.direction === choix) ?? null, [prod, choix]);
   const brief = useMemo(() => versBrief(champs), [champs]);
   const prixAttendu = "brief" in brief ? String(brief.brief.prix.valeur) : "";
+  const photoTexte = prixPhoto === "oui" && prixLu.trim() ? [`${prixLu.trim()} F`] : [];
+  const docCourant = courant ? edites[courant.direction] ?? courant.doc : null;
+  // Contrôle qualité rejoué sur le document tel qu'il est (retouches comprises), avec le prix lu sur la photo.
+  const problemes = useMemo(() => {
+    if (!courant || !docCourant || !prod || !grille || !("brief" in brief)) return courant?.problemes ?? [];
+    return controler(docCourant, prod.analyse, grille, { ...brief.brief, photoTexte });
+  }, [courant, docCourant, prod, grille, brief, prixPhoto, prixLu]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    // Polices du site dans la page : l'éditeur affiche alors la même chose que l'export.
+    cssPolices().then((css) => {
+      const st = document.createElement("style");
+      st.textContent = css;
+      document.head.appendChild(st);
+    }).catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     // Un seul calcul à la fois : le dernier lancé gagne.
@@ -98,8 +122,10 @@ export function Atelier() {
     // Laisse le navigateur afficher le message avant le calcul.
     setTimeout(() => {
       try {
-        setProd(produire(grille, photo.url, brief.brief, g));
+        setProd(produire(grille, photo.url, { ...brief.brief, photoTexte }, g));
         setGraine(g);
+        setEdites({});
+        setLot((n) => n + 1);
         setPrixConfirme("");
       } catch {
         setErreur("La composition a échoué. Essaie une autre photo.");
@@ -109,9 +135,10 @@ export function Atelier() {
     }, 30);
   }
 
-  const bloquants = courant ? courant.problemes.filter((p) => p.gravite === "critique" || p.gravite === "erreur") : [];
+  const bloquants = problemes.filter((p) => p.gravite === "critique" || p.gravite === "erreur");
   const prixOk = prixConfirme.replace(/\s/g, "") === prixAttendu && prixAttendu !== "";
-  const peutExporter = !!courant && courant.livrable && prixOk;
+  const verifPrixFaite = prixPhoto === "aucun" || (prixPhoto === "oui" && /^\d[\d\s]*$/.test(prixLu.trim()));
+  const peutExporter = !!courant && bloquants.length === 0 && prixOk && verifPrixFaite;
 
   async function exporter(format: "png" | "svg" | "json") {
     if (!courant) return;
@@ -119,10 +146,12 @@ export function Atelier() {
     setOccupe("Export en cours…");
     try {
       const base = `nayora-${courant.direction}`;
-      if (format === "json") return telecharger(JSON.stringify(courant.doc, null, 1), `${base}.json`, "application/json");
-      const svg = await svgAvecPolices(courant.svg).catch(() => courant.svg);
+      const doc = docCourant ?? courant.doc;
+      if (format === "json") return telecharger(JSON.stringify(doc, null, 1), `${base}.json`, "application/json");
+      const brut = rendre(doc, { [grille?.sha ?? ""]: photo?.url ?? "" });
+      const svg = await svgAvecPolices(brut).catch(() => brut);
       if (format === "svg") return telecharger(svg, `${base}.svg`, "image/svg+xml");
-      telecharger(await svgVersPng(svg, courant.doc.canvas.w, courant.doc.canvas.h), `${base}.png`, "image/png");
+      telecharger(await svgVersPng(svg, doc.canvas.w, doc.canvas.h), `${base}.png`, "image/png");
     } catch {
       setErreur("Export impossible sur ce navigateur. Essaie le format SVG ou un autre navigateur.");
     } finally {
@@ -135,7 +164,7 @@ export function Atelier() {
       <style>{CSS}</style>
       <a className="retour" href="/">NAYORA</a>
       <h1>Atelier de création</h1>
-      <p className="intro">Ta photo reste entière et fidèle. Trois directions différentes, un contrôle qualité visible, des textes modifiables. Rien n'est envoyé : tout se calcule dans ton navigateur.</p>
+      <p className="intro">Ta photo reste entière et fidèle. Trois directions différentes, un contrôle qualité visible, des éléments modifiables un par un. Rien n'est envoyé : tout se calcule dans ton navigateur.</p>
 
       <fieldset>
         <legend>1. La photo du produit</legend>
@@ -169,7 +198,7 @@ export function Atelier() {
               <button key={p.direction} aria-pressed={p.direction === choix} onClick={() => setChoix(p.direction)} className="carte">
                 {apercus[p.direction] ? <img src={apercus[p.direction]} alt={`Proposition ${p.nom}`} /> : <div className="attente">Mise en page…</div>}
                 <strong>{p.nom}</strong>
-                <span>{p.livrable ? "Aucune erreur mesurée" : "À corriger avant export"}</span>
+                <span>{p.livrable ? "Aucune erreur mesurée à la création" : "À corriger avant export"}</span>
               </button>
             ))}
           </div>
@@ -181,13 +210,27 @@ export function Atelier() {
               <ul className="raisons">{courant.justification.map((j) => <li key={j}>{j}</li>)}</ul>
 
               <h3>Contrôle qualité</h3>
-              {courant.problemes.length === 0 ? <p className="ok">Aucune erreur géométrique, typographique ou photographique détectée.</p> : (
+              {problemes.length === 0 ? <p className="ok">Aucune erreur géométrique, typographique ou photographique détectée.</p> : (
                 <ul className="problemes">
-                  {courant.problemes.map((p, i) => <li key={`${p.code}-${i}`} data-gravite={p.gravite}><b>{LIBELLE_GRAVITE[p.gravite] ?? p.gravite}</b> {p.message}</li>)}
+                  {problemes.map((p, i) => <li key={`${p.code}-${i}`} data-gravite={p.gravite}><b>{LIBELLE_GRAVITE[p.gravite] ?? p.gravite}</b> {p.message}</li>)}
                 </ul>
               )}
               <p className="note">Corrections automatiques appliquées : {courant.essais.reduce((n, e) => n + e.corrections.length, 0)}. Ce contrôle mesure des défauts, pas la beauté : regarde le résultat toi-même.</p>
-              <p className="note">Limite actuelle : le prix imprimé sur la photo (étiquette, pancarte) n'est pas relu automatiquement, l'OCR testée n'est pas assez fiable. Regarde la photo : si un prix y figure, il doit être identique au prix des informations, sinon corrige l'un des deux.</p>
+              <p className="note">Perception : {prod.analyse.carte.methode}. {prod.analyse.carte.fiable ? `${prod.analyse.carte.objets.length} objet(s) probable(s) repéré(s).` : "Objets mal délimités sur cette photo : la protection du produit est approximative, vérifie à l'œil."} Zones de peau probables : {prod.analyse.carte.peau.length}.</p>
+              {prod.analyse.verdict.length > 0 && <ul className="problemes" aria-label="Lecture de la photo">{prod.analyse.verdict.map((v) => <li key={v} data-gravite="avertissement"><b>Photo</b> {v}</li>)}</ul>}
+
+              <fieldset className="verif-prix">
+                <legend>Vérification du prix sur la photo</legend>
+                <p className="note">Nous ne lisons pas automatiquement les prix écrits sur une photo : la lecture automatique testée se trompe trop souvent. C'est donc à toi de le déclarer. Aucun prix n'est modifié ni corrigé à ta place.</p>
+                <label className="ligne"><input type="radio" name="prixphoto" checked={prixPhoto === "aucun"} onChange={() => setPrixPhoto("aucun")} /> Aucun prix n'est écrit sur ma photo</label>
+                <label className="ligne"><input type="radio" name="prixphoto" checked={prixPhoto === "oui"} onChange={() => setPrixPhoto("oui")} /> Un prix est écrit sur ma photo</label>
+                {prixPhoto === "oui" && <label>Prix lu sur la photo (en F)<input inputMode="numeric" value={prixLu} onChange={(e) => setPrixLu(e.target.value)} placeholder="ex. 1000" /></label>}
+                {prixPhoto === "inconnu" && <p className="erreur">Réponse requise avant l'export.</p>}
+                {prixPhoto === "oui" && prixLu.trim() && /^\d[\d\s]*$/.test(prixLu.trim()) && Number(prixLu.replace(/\s/g, "")) !== Number(prixAttendu) && <p className="erreur" role="alert">Ta photo affiche {prixLu} F mais le prix saisi est {prixAttendu} F. Corrige l'un des deux : export bloqué.</p>}
+              </fieldset>
+
+              <h3>Retouche</h3>
+              {docCourant && photo && <Editeur key={`${courant.direction}-${lot}`} doc={docCourant} photoUrl={photo.url} onChange={(d) => setEdites((e) => ({ ...e, [courant.direction]: d }))} />}
 
               <label>Confirme le prix affiché (en F) pour débloquer l'export
                 <input inputMode="numeric" value={prixConfirme} onChange={(e) => setPrixConfirme(e.target.value)} placeholder={prixAttendu ? `Tape ${prixAttendu} pour confirmer` : "Renseigne d'abord le prix"} />
@@ -200,7 +243,7 @@ export function Atelier() {
                 <button className="secondaire" disabled={!courant || !!occupe} onClick={() => void exporter("json")}>Document JSON</button>
               </div>
               {bloquants.length > 0 && <p className="erreur">Export bloqué : {bloquants.length} problème(s) à régler. Raccourcis l'accroche ou les atouts puis recompose.</p>}
-              {courant.problemes.some((p) => p.code === "RESOLUTION") && <p className="note">La photo est petite pour ce format : une photo plus grande donnera un rendu plus net.</p>}
+              {problemes.some((p) => p.code === "RESOLUTION") && <p className="note">La photo est petite pour ce format : une photo plus grande donnera un rendu plus net.</p>}
             </div>
           )}
         </section>
