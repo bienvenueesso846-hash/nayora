@@ -183,7 +183,10 @@ DECLARE
     'project_versions','analytics_sessions','analytics_events',
     -- `commandes` (migration 20261204170000) : portée utilisateur, pas organisation.
     -- Tous les accès passent par withUser(), qui pose app.current_user_id.
-    'commandes'
+    'commandes',
+    -- `prestations` et `prestation_fichiers` (migration 20261218120000) : portée utilisateur
+    -- avec accès propriétaire via app.current_admin ; accès par withClient()/withProprietaire().
+    'prestations','prestation_fichiers'
   ];
 BEGIN
   FOREACH t IN ARRAY tables LOOP

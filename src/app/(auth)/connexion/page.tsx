@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
 import { signIn } from "@/auth";
 import { getSessionUser } from "@/lib/auth/session";
+import { suiteSure } from "@/lib/auth/suite";
 
 export const metadata = { title: "Connexion" };
 export const dynamic = "force-dynamic";
@@ -15,12 +16,11 @@ const ERRORS: Record<string, string> = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: { error?: string; plan?: string };
+  searchParams: { error?: string; next?: string };
 }) {
-  // Le plan choisi sur l'accueil suit le client jusqu'à la page de création.
-  const plan = searchParams.plan === "essentiel" || searchParams.plan === "prestige" ? searchParams.plan : null;
-  const suite = plan ? `/creer?plan=${plan}` : "/creer";
-  const query = plan ? `?plan=${plan}` : "";
+  // Le client revient là où il voulait aller (une commande, un produit) ; sinon au catalogue.
+  const suite = suiteSure(searchParams.next, "/commander");
+  const query = suite === "/commander" ? "" : `?next=${encodeURIComponent(suite)}`;
   const user = await getSessionUser();
   if (user) redirect(suite);
 
@@ -33,7 +33,7 @@ export default async function LoginPage({
       await signIn("credentials", { email, password, redirectTo: suite });
     } catch (error) {
       if (error instanceof AuthError) {
-        redirect(`/connexion?error=credentials${plan ? `&plan=${plan}` : ""}`);
+        redirect(`/connexion?error=credentials${query ? `&next=${encodeURIComponent(suite)}` : ""}`);
       }
       throw error;
     }

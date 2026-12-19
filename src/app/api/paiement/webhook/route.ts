@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { validerTransaction } from "@/modules/commande/infrastructure/commandes";
+import { validerPaiementPrestation } from "@/modules/prestation/infrastructure/prestations";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,6 +14,8 @@ export async function POST(request: Request) {
   const id = String(corps?.entity?.id ?? "");
   if (!/^\d+$/.test(id)) return NextResponse.json({ ok: false }, { status: 400 });
   try {
+    const p = await validerPaiementPrestation(id);
+    if (p.prestationId) return NextResponse.json({ ok: true });
     await validerTransaction(id);
     return NextResponse.json({ ok: true });
   } catch (error) {
