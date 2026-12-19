@@ -5,6 +5,8 @@ export interface Transaction {
   readonly status: string;
   readonly amount: number;
   readonly commandeId: string;
+  /** Renseigné pour une prestation du catalogue (vide pour l'ancien système de plans). */
+  readonly prestationId: string;
   readonly userId: string;
   /**
    * Réponse brute de FedaPay. Sert uniquement à journaliser le motif d'un refus :
@@ -49,25 +51,37 @@ export async function lireTransaction(id: string, f: Fetch = fetch): Promise<Tra
     status: String(t.status),
     amount: Number(t.amount),
     commandeId: String(meta.commandeId ?? ""),
+    prestationId: String(meta.prestationId ?? ""),
     userId: String(meta.userId ?? ""),
     brut: t,
   };
 }
 
 export async function creerPaiement(
-  p: { montant: number; email: string; commandeId: string; userId: string; retour: string },
+  p: {
+    montant: number;
+    email: string;
+    commandeId?: string;
+    /** Prestation du catalogue : mutuellement exclusif avec commandeId. */
+    prestationId?: string;
+    userId: string;
+    retour: string;
+    description?: string;
+  },
   f: Fetch = fetch,
 ): Promise<{ transactionId: string; url: string }> {
   const t = objet(
     await appel("/transactions", {
       method: "POST",
       body: JSON.stringify({
-        description: "NAYORA — créations",
+        description: p.description ?? "NAYORA — créations",
         amount: p.montant,
         currency: { iso: "XOF" },
         callback_url: p.retour,
         customer: { email: p.email },
-        custom_metadata: { commandeId: p.commandeId, userId: p.userId },
+        custom_metadata: p.prestationId
+          ? { prestationId: p.prestationId, userId: p.userId }
+          : { commandeId: p.commandeId, userId: p.userId },
       }),
     }, f),
   );

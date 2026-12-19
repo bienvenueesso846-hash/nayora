@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signIn, signOut } from "@/auth";
 import { getSessionUser } from "@/lib/auth/session";
+import { suiteSure } from "@/lib/auth/suite";
 import { registerUser } from "@/modules/identity/application/register";
 
 export const metadata = { title: "Créer un compte" };
@@ -10,12 +11,11 @@ export const dynamic = "force-dynamic";
 export default async function RegisterPage({
   searchParams,
 }: {
-  searchParams: { error?: string; name?: string; email?: string; org?: string; plan?: string };
+  searchParams: { error?: string; name?: string; email?: string; org?: string; next?: string };
 }) {
-  // Le plan choisi sur l'accueil suit le client jusqu'à la page de création.
-  const plan = searchParams.plan === "essentiel" || searchParams.plan === "prestige" ? searchParams.plan : null;
-  const suite = plan ? `/creer?plan=${plan}` : "/creer";
-  const query = plan ? `?plan=${plan}` : "";
+  // Le client revient là où il voulait aller (une commande, un produit) ; sinon au catalogue.
+  const suite = suiteSure(searchParams.next, "/commander");
+  const query = suite === "/commander" ? "" : `?next=${encodeURIComponent(suite)}`;
   const current = await getSessionUser();
   // Déjà connecté : on le dit, au lieu de sauter sans explication vers la création.
   if (current) {
@@ -28,7 +28,7 @@ export default async function RegisterPage({
         <h1 className="font-display text-[1.9rem] font-bold leading-tight text-ink-950">Vous êtes déjà connecté</h1>
         <p className="mt-3 text-body text-ink-600">Compte ouvert sur cet appareil : <strong>{current.email}</strong></p>
         <Link href={suite} className="nayora-button mt-8 block w-full py-2.5 text-center">
-          Continuer vers la création
+          Continuer vers le catalogue
         </Link>
         <form action={changerDeCompte} className="mt-4">
           <button type="submit" className="w-full py-2.5 text-caption font-medium text-ink-950 underline">
@@ -54,7 +54,7 @@ export default async function RegisterPage({
         name,
         email,
         org: organizationName,
-        ...(plan ? { plan } : {}),
+        ...(query ? { next: suite } : {}),
       });
       redirect(`/inscription?${params.toString()}`);
     }

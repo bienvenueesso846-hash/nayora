@@ -1113,3 +1113,46 @@ model Creation {
   @@index([userId, createdAt])
   @@map("creations")
 }
+
+// Prestations vendues sur le site (commande → paiement → fabrication manuelle → livraison).
+// Distinct de `Commande`, qui porte l'ancien système de plans et de crédits (conservé tel quel).
+model Prestation {
+  id             String    @id @default(cuid())
+  userId         String
+  produit        String
+  /// Prix en FCFA copié du catalogue à la création : un changement de tarif ne touche pas les commandes en cours.
+  prixFcfa       Int
+  statut         String    @default("brouillon")
+  brief          Json
+  /// Échanges avec l'assistant : [{ role: "assistant" | "client", texte, at }]
+  echanges       Json      @default("[]")
+  transactionIds String[]  @default([])
+  payeeAt        DateTime?
+  livreeAt       DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
+  fichiers       Fichier[]
+
+  @@index([userId, createdAt])
+  @@index([statut, createdAt])
+  @@map("prestations")
+}
+
+model Fichier {
+  id           String     @id @default(cuid())
+  prestationId String
+  prestation   Prestation @relation(fields: [prestationId], references: [id], onDelete: Cascade)
+  /// "client" (photos, logo, textes joints) ou "livraison" (résultat déposé par le propriétaire)
+  role         String
+  nom          String
+  type         String
+  taille       Int
+  /// Nombre de morceaux stockés (clé : prestations/<prestation>/<fichier>/<n>)
+  parts        Int
+  /// Rempli quand tous les morceaux sont arrivés
+  complet      Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+
+  @@index([prestationId, role])
+  @@map("prestation_fichiers")
+}

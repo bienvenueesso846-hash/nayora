@@ -10,9 +10,9 @@
  * Cloudflare R2, AWS S3 et Supabase Storage (protocole S3-compatible).
  */
 
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
 export interface PutObjectInput {
   readonly key: string;
@@ -23,6 +23,8 @@ export interface PutObjectInput {
 
 export interface StorageProvider {
   put(input: PutObjectInput): Promise<void>;
+  /** Lecture côté serveur (fichiers privés : la clé ne suffit jamais, la route vérifie les droits). */
+  get(key: string): Promise<Buffer>;
   publicUrl(key: string): string;
 }
 
@@ -31,6 +33,10 @@ class LocalStorage implements StorageProvider {
     const target = path.join(process.cwd(), "public", "uploads", key);
     await mkdir(path.dirname(target), { recursive: true });
     await writeFile(target, body);
+  }
+
+  async get(key: string): Promise<Buffer> {
+    return readFile(path.join(process.cwd(), "public", "uploads", key));
   }
 
   publicUrl(key: string): string {
@@ -67,6 +73,12 @@ class S3Storage implements StorageProvider {
         CacheControl: cacheControl ?? "public, max-age=31536000, immutable",
       }),
     );
+  }
+
+  async get(key: string): Promise<Buffer> {
+    const res = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+    if (!res.Body) throw new Error("Objet vide");
+    return Buffer.from(await res.Body.transformToByteArray());
   }
 
   publicUrl(key: string): string {
@@ -115,6 +127,15 @@ class SupabaseStorage implements StorageProvider {
         `Supabase Storage a répondu ${response.status} : ${detail.slice(0, 200) || "sans détail"}`,
       );
     }
+  }
+
+  async get(key: string): Promise<Buffer> {
+    const { baseUrl, bucket, serviceKey } = this.config;
+    const headers = { authorization: `Bearer ${serviceKey}` };
+    let response = await fetch(`${baseUrl}/storage/v1/object/authenticated/${bucket}/${encodePath(key)}`, { headers, cache: "no-store" });
+    if (!response.ok) response = await fetch(`${baseUrl}/storage/v1/object/${bucket}/${encodePath(key)}`, { headers, cache: "no-store" });
+    if (!response.ok) throw new Error(`Supabase Storage a répondu ${response.status} à la lecture`);
+    return Buffer.from(await response.arrayBuffer());
   }
 
   publicUrl(key: string): string {
