@@ -25,6 +25,8 @@ export interface Produit {
   /** Ce que le client télécharge à la fin. */
   readonly livrable: string;
   readonly champs: readonly Champ[];
+  /** Retiré du catalogue : plus commandable, mais les commandes existantes restent lisibles. */
+  readonly archive?: true;
 }
 
 export const PRODUITS = {
@@ -60,6 +62,18 @@ export const PRODUITS = {
       { id: "cible", libelle: "À qui s'adresse la publicité ?", requis: false },
     ],
   },
+  video: {
+    nom: "Vidéo publicitaire",
+    resume: "Une courte vidéo verticale pour présenter votre produit ou votre offre sur les réseaux sociaux.",
+    prixFcfa: 10000,
+    livrable: "Vidéo MP4 prête à publier",
+    champs: [
+      { id: "produit", libelle: "Produit, service ou offre à présenter", requis: true, long: true },
+      { id: "message", libelle: "Message ou slogan, et textes exacts à afficher", aide: "Prix, dates, contacts : écrivez-les tels qu'ils doivent apparaître.", requis: true, long: true },
+      { id: "duree", libelle: "Durée souhaitée", aide: "Exemple : 15 secondes ou 30 secondes.", requis: false },
+      { id: "style", libelle: "Ambiance, couleurs, musique ou exemples qui vous plaisent", requis: false, long: true },
+    ],
+  },
   carrousel: {
     nom: "Carrousel",
     resume: "Une série d'images à faire défiler sur Instagram, Facebook ou LinkedIn.",
@@ -83,6 +97,7 @@ export const PRODUITS = {
     ],
   },
   magazine: {
+    archive: true,
     nom: "Magazine",
     resume: "Un magazine ou catalogue feuilletable pour votre activité.",
     prixFcfa: 15000,
@@ -93,6 +108,7 @@ export const PRODUITS = {
     ],
   },
   document: {
+    archive: true,
     nom: "Texte transformé en document",
     resume: "Votre texte mis en page : titres, tableaux, schémas, illustrations.",
     prixFcfa: 7500,
@@ -103,6 +119,7 @@ export const PRODUITS = {
     ],
   },
   tableauVente: {
+    archive: true,
     nom: "Tableau de vente",
     resume: "Un tableau clair de vos produits, prix et chiffres de vente.",
     prixFcfa: 10000,
@@ -113,6 +130,7 @@ export const PRODUITS = {
     ],
   },
   brochure: {
+    archive: true,
     nom: "Brochure sur mesure",
     resume: "Une brochure adaptée à votre activité.",
     prixFcfa: 15000,
@@ -130,6 +148,14 @@ export function estProduit(id: unknown): id is ProduitId {
   return typeof id === "string" && Object.prototype.hasOwnProperty.call(PRODUITS, id);
 }
 
+/** Produits proposés à la vente (les produits archivés n'apparaissent plus). */
 export function produitsListe(): { id: ProduitId; produit: Produit }[] {
-  return (Object.keys(PRODUITS) as ProduitId[]).map((id) => ({ id, produit: PRODUITS[id] }));
+  return (Object.keys(PRODUITS) as ProduitId[])
+    .filter((id) => !(PRODUITS[id] as Produit).archive)
+    .map((id) => ({ id, produit: PRODUITS[id] }));
+}
+
+/** Peut-on passer une nouvelle commande ? Faux pour un produit inconnu ou archivé. */
+export function estCommandable(id: unknown): id is ProduitId {
+  return estProduit(id) && !(PRODUITS[id] as Produit).archive;
 }

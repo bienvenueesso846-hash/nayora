@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { estProduit } from "@/modules/prestation/domain/catalogue";
+import { estCommandable } from "@/modules/prestation/domain/catalogue";
 import { creerBrouillon } from "@/modules/prestation/infrastructure/prestations";
 import { tableAbsente } from "@/modules/prestation/infrastructure/acces";
 import { acteurCourant } from "@/modules/prestation/infrastructure/session";
@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   const a = await acteurCourant();
   if (!a) return NextResponse.json({ message: "Connectez-vous." }, { status: 401 });
   const corps = (await request.json().catch(() => null)) as { produit?: unknown; brief?: unknown } | null;
-  if (!estProduit(corps?.produit)) return NextResponse.json({ message: "Produit inconnu." }, { status: 400 });
+  if (!estCommandable(corps?.produit)) return NextResponse.json({ message: "Produit inconnu." }, { status: 400 });
   try {
     const id = await creerBrouillon(a.user.id, corps.produit, corps.brief);
     return NextResponse.json({ id });
