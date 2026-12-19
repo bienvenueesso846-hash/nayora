@@ -4,18 +4,18 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
   title: {
-    default: "NAYORA — L'atelier documentaire des marques exigeantes",
+    default: "NAYORA — Vos créations digitales, fabriquées sur commande",
     template: "%s · NAYORA",
   },
   description:
-    "Transformez vos documents bruts en cahiers feuilletables premium : mise en page automatique, graphiques, QR codes et analytics de lecture.",
+    "Commandez affiches, flyers, pages de vente et documents : vous décrivez votre besoin, vous payez, puis vous téléchargez votre création fabriquée à la main.",
   openGraph: {
     type: "website",
     locale: "fr_FR",
     siteName: "NAYORA",
-    title: "NAYORA — L'atelier documentaire des marques exigeantes",
+    title: "NAYORA — Vos créations digitales, fabriquées sur commande",
     description:
-      "Du PDF brut au cahier feuilletable. Éditeur canvas, IA de synthèse, export print.",
+      "Choisissez un produit, décrivez votre besoin, payez, téléchargez.",
   },
   robots: { index: true, follow: true },
 };
