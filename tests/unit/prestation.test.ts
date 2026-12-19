@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PRODUITS, estProduit, produitsListe } from "@/modules/prestation/domain/catalogue";
+import { PRODUITS, estCommandable, estProduit, produitsListe } from "@/modules/prestation/domain/catalogue";
 import { BRIEF_VIDE, lireBrief, manques, validerBrief } from "@/modules/prestation/domain/brief";
 import { STATUTS, brouillonModifiable, livrableAccessible, peutPasser } from "@/modules/prestation/domain/statut";
 import { decider } from "@/modules/prestation/domain/paiement";
@@ -17,6 +17,17 @@ describe("catalogue", () => {
       expect(Number.isInteger(produit.prixFcfa) && produit.prixFcfa > 0, id).toBe(true);
       expect(produit.champs.some((c) => c.requis), id).toBe(true);
     }
+  });
+  it("propose la vidéo, et n'affiche plus les produits archivés", () => {
+    const ids = produitsListe().map((p) => p.id);
+    expect(ids).toContain("video");
+    for (const a of ["magazine", "document", "tableauVente", "brochure"]) {
+      expect(ids).not.toContain(a);
+      expect(estProduit(a)).toBe(true);
+      expect(estCommandable(a)).toBe(false);
+    }
+    expect(estCommandable("video")).toBe(true);
+    expect(estCommandable("constructor")).toBe(false);
   });
   it("ne reconnaît que les produits du catalogue (aucune clé héritée)", () => {
     expect(estProduit("affiche")).toBe(true);
