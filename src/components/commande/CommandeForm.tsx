@@ -46,6 +46,8 @@ export function CommandeForm({ produit, prestation, paiementOuvert }: Props) {
   const [erreurs, setErreurs] = useState<string[]>([]);
   const [info, setInfo] = useState<string | null>(null);
   const entree = useRef<HTMLInputElement>(null);
+  const [assistant, setAssistant] = useState<{ questions: string[]; complet: boolean; ia: boolean; indisponible: boolean } | null>(null);
+  const [reponse, setReponse] = useState("");
   const prix = prestation?.prixFcfa ?? p.prixFcfa;
   const champsProduit: readonly Champ[] = p.champs;
 
@@ -116,6 +118,31 @@ export function CommandeForm({ produit, prestation, paiementOuvert }: Props) {
     try {
       const cible = await enregistrer();
       if (cible) window.location.assign(`/commandes/${cible}`);
+    } finally {
+      setOccupe(false);
+    }
+  }
+
+  /** Enregistre la demande, puis demande à l'assistant ce qui manque. Il ne crée rien : il pose des questions. */
+  async function verifier(avecReponse: boolean) {
+    setOccupe(true);
+    setErreurs([]);
+    setInfo(null);
+    try {
+      const cible = await enregistrer();
+      if (!cible) return;
+      const res = await fetch(`/api/prestations/${cible}/assistant`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(avecReponse ? { reponse } : {}),
+      });
+      const j = (await res.json().catch(() => null)) as { message?: string; questions?: string[]; complet?: boolean; ia?: boolean; indisponible?: boolean } | null;
+      if (!res.ok || !j) {
+        setErreurs([j?.message ?? "L'assistant est momentanément indisponible."]);
+        return;
+      }
+      setAssistant({ questions: j.questions ?? [], complet: Boolean(j.complet), ia: Boolean(j.ia), indisponible: Boolean(j.indisponible) });
+      if (avecReponse) setReponse("");
     } finally {
       setOccupe(false);
     }
@@ -204,9 +231,33 @@ export function CommandeForm({ produit, prestation, paiementOuvert }: Props) {
       <div role="alert">{erreurs.map((m) => <p className="avis" data-ton="erreur" key={m}>{m}</p>)}</div>
       {info ? <p className="avis" role="status" data-ton="attente">{info}</p> : null}
 
+      {assistant ? (
+        <section className="avis" role="status" aria-live="polite" data-ton={assistant.complet ? "ok" : "attente"}>
+          {assistant.complet ? (
+            <p>Votre demande est claire, rien ne manque. Vous pouvez la valider.</p>
+          ) : (
+            <>
+              <p><strong>L&apos;assistant a besoin de précisions :</strong></p>
+              <ul>{assistant.questions.map((q) => <li key={q}>{q}</li>)}</ul>
+              {assistant.ia ? (
+                <>
+                  <label htmlFor="reponse">Votre réponse</label>
+                  <textarea id="reponse" value={reponse} onChange={(e) => setReponse(e.target.value)} />
+                  <div className="actions"><button type="button" className="btn fantome" disabled={occupe || !reponse.trim()} onClick={() => verifier(true)}>Envoyer ma réponse</button></div>
+                </>
+              ) : (
+                <p className="petit">Complétez les champs ci-dessus, puis relancez la vérification.</p>
+              )}
+            </>
+          )}
+          {assistant.indisponible ? <p className="petit">La vérification avancée est indisponible pour le moment ; votre demande peut être envoyée telle quelle.</p> : null}
+        </section>
+      ) : null}
+
       <p className="petit">Prix : <span className="prix">{fcfa(prix)}</span> · vous recevez : {p.livrable}</p>
       <div className="actions">
         <button type="button" className="btn" disabled={occupe} onClick={payer}>{occupe ? "Un instant…" : paiementOuvert ? `Valider et payer ${fcfa(prix)}` : "Valider ma demande"}</button>
+        <button type="button" className="btn fantome" disabled={occupe} onClick={() => verifier(false)}>Vérifier ma demande</button>
         <button type="button" className="btn fantome" disabled={occupe} onClick={sauvegarder}>Enregistrer et continuer plus tard</button>
       </div>
     </div>

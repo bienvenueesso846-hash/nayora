@@ -61,6 +61,13 @@ export default async function AdminCommande({ params, searchParams }: { params: 
           <dt>Vous livrez</dt><dd>{produit.livrable}</dd>
         </dl>
 
+        {c.echanges.length ? (
+          <>
+            <h2>Échanges avec l&apos;assistant</h2>
+            <dl>{c.echanges.map((e, i) => [<dt key={`t${i}`}>{e.role === "client" ? "Client" : "Assistant"}</dt>, <dd key={`d${i}`}>{e.texte}</dd>])}</dl>
+          </>
+        ) : null}
+
         <h2>Fichiers du client</h2>
         {joints.length === 0 ? <p className="petit">Aucun fichier joint.</p> : (
           <ul className="fichiers">
