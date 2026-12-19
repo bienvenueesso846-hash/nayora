@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ChangeEvent } from "react";
-import { PRODUITS, type ProduitId } from "@/modules/prestation/domain/catalogue";
+import { PRODUITS, type Champ, type ProduitId } from "@/modules/prestation/domain/catalogue";
 import { formaterTaille, MAX_CLIENT, MAX_FICHIERS_CLIENT } from "@/modules/prestation/domain/fichiers";
 import type { Brief } from "@/modules/prestation/domain/brief";
 import { CSS } from "./styles";
@@ -47,6 +47,7 @@ export function CommandeForm({ produit, prestation, paiementOuvert }: Props) {
   const [info, setInfo] = useState<string | null>(null);
   const entree = useRef<HTMLInputElement>(null);
   const prix = prestation?.prixFcfa ?? p.prixFcfa;
+  const champsProduit: readonly Champ[] = p.champs;
 
   const brief = (): Brief => ({ marque, description, whatsapp, lien, champs });
 
@@ -162,12 +163,12 @@ export function CommandeForm({ produit, prestation, paiementOuvert }: Props) {
       </label>
       <textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} />
 
-      {p.champs.map((c) => (
+      {champsProduit.map((c) => (
         <div key={c.id}>
           <label htmlFor={`c-${c.id}`}>
             {c.libelle}
             {c.requis ? "" : " (facultatif)"}
-            {"aide" in c && c.aide ? <span className="aide">{c.aide}</span> : null}
+            {c.aide ? <span className="aide">{c.aide}</span> : null}
           </label>
           {c.long ? (
             <textarea id={`c-${c.id}`} value={champs[c.id] ?? ""} onChange={(e) => setChamps((m) => ({ ...m, [c.id]: e.target.value }))} />
