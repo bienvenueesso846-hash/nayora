@@ -6,6 +6,8 @@ import { PRODUITS, estProduit, type ProduitId } from "../domain/catalogue";
 import { decider } from "../domain/paiement";
 import { brouillonModifiable, estStatut, peutPasser, type Statut } from "../domain/statut";
 import { avecClient } from "./acces";
+import { basePrisma } from "@/lib/db/prisma";
+import { prevenirNouvelleCommande } from "./notifications";
 
 export interface Echange {
   readonly role: "assistant" | "client";
@@ -148,6 +150,20 @@ export async function ouvrirPaiementPrestation(user: { id: string; email: string
  * puis marque la prestation payée une seule fois.
  */
 export async function validerPaiementPrestation(transactionId: string): Promise<{ etat: EtatPaiement; prestationId: string | null }> {
+  const r = await verifierPaiement(transactionId);
+  if (r.nouvelle) {
+    // Prévenir le propriétaire ne doit jamais défaire un paiement déjà enregistré.
+    try {
+      const u = await basePrisma.user.findUnique({ where: { id: r.nouvelle.userId }, select: { email: true } });
+      await prevenirNouvelleCommande(r.nouvelle, u?.email ?? "un client");
+    } catch (error) {
+      console.error("[prestation] notification du propriétaire échouée", error);
+    }
+  }
+  return { etat: r.etat, prestationId: r.prestationId };
+}
+
+async function verifierPaiement(transactionId: string): Promise<{ etat: EtatPaiement; prestationId: string | null; nouvelle?: PrestationVue }> {
   if (!/^\d+$/.test(transactionId)) return { etat: "inconnue", prestationId: null };
   let tx;
   try {
@@ -170,11 +186,13 @@ export async function validerPaiementPrestation(transactionId: string): Promise<
     }
     // Paiement reçu sur une demande annulée entre-temps : on la rouvre, l'argent est encaissé.
     if (v.statut === "annulee") console.error("[prestation] paiement reçu sur une prestation annulée, réactivée", v.id);
-    await db.prestation.updateMany({ where: { id: v.id, statut: { in: ["a_payer", "annulee"] } }, data: { statut: "payee", payeeAt: new Date() } });
+    const maj = await db.prestation.updateMany({ where: { id: v.id, statut: { in: ["a_payer", "annulee"] } }, data: { statut: "payee", payeeAt: new Date() } });
     // Deux confirmations simultanées n'en passent qu'une ; on relit pour dire la vérité.
     const apres = await db.prestation.findFirst({ where: { id: v.id, userId: tx.userId } });
     const s = apres ? vue(apres) : null;
-    if (s && decider(s.statut, s.prixFcfa, { status: "pending", amount: 0 }) === "deja_payee") return { etat: "payee" as EtatPaiement, prestationId: v.id };
+    if (s && decider(s.statut, s.prixFcfa, { status: "pending", amount: 0 }) === "deja_payee") {
+      return { etat: "payee" as EtatPaiement, prestationId: v.id, ...(maj.count === 1 ? { nouvelle: s } : {}) };
+    }
     console.error("[prestation] paiement reçu mais commande non payable", v.id, s?.statut);
     return { etat: "attente" as EtatPaiement, prestationId: v.id };
   });
