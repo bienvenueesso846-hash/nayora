@@ -16,9 +16,10 @@ export async function Haut() {
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <Link href="/" className="logo">NAYORA<i>✦</i></Link>
       <nav aria-label="Navigation">
-        <Link href="/commander">Catalogue</Link>
+        <Link href="/modeles">Modèles</Link>
         {user ? <Link href="/commandes">Mes commandes</Link> : null}
         {user && estAdmin(user.email) ? <Link href="/admin/commandes">Administration</Link> : null}
+        {user && estAdmin(user.email) ? <Link href="/admin/modeles">Modèles (admin)</Link> : null}
         {user ? (
           <form action={deconnecter}><button type="submit" className="lien">Se déconnecter</button></form>
         ) : (

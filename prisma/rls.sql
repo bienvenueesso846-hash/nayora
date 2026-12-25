@@ -186,7 +186,10 @@ DECLARE
     'commandes',
     -- `prestations` et `prestation_fichiers` (migration 20261218120000) : portée utilisateur
     -- avec accès propriétaire via app.current_admin ; accès par withClient()/withProprietaire().
-    'prestations','prestation_fichiers'
+    'prestations','prestation_fichiers',
+    -- `modeles` et `modele_fichiers` (migration 20261224200000) : catalogue public en lecture,
+    -- écriture réservée au propriétaire (app.current_admin).
+    'modeles','modele_fichiers'
   ];
 BEGIN
   FOREACH t IN ARRAY tables LOOP
