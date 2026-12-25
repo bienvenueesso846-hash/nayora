@@ -28,7 +28,7 @@ export default async function CommandesPage() {
         <h1>Mes commandes</h1>
         {activation ? <p className="avis" data-ton="attente">Le service de commande est en cours d&apos;activation. Revenez dans quelques instants.</p> : null}
         {liste.length === 0 && !activation ? (
-          <p className="chapo">Vous n&apos;avez pas encore de commande. <Link href="/commander" className="lien">Voir le catalogue</Link></p>
+          <p className="chapo">Vous n&apos;avez pas encore de commande. <Link href="/modeles" className="lien">Voir les modèles</Link></p>
         ) : (
           <table>
             <thead><tr><th>Commande</th><th>Prix</th><th>Statut</th><th>Date</th></tr></thead>

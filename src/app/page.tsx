@@ -17,9 +17,9 @@ export default function HomePage() {
       <Haut />
       <div className="corps" style={{ maxWidth: 1000 }}>
         <p className="sur">NAYORA</p>
-        <h1>Vos créations digitales, fabriquées sur commande</h1>
-        <p className="chapo">Affiches, flyers, pages de vente, documents… Vous décrivez votre besoin sur le site, vous payez, et votre création est fabriquée à la main puis déposée pour vous, prête à télécharger.</p>
-        <div className="actions"><Link href="/commander" className="btn">Voir le catalogue</Link></div>
+        <h1>Sachez en 2 minutes par jour si vous gagnez de l&apos;argent</h1>
+        <p className="chapo">Des modèles Excel et Google Sheets prêts à l&apos;emploi : ventes, stock, achats, clients, dépenses. Vous notez une fois, tout se calcule et se dessine tout seul.</p>
+        <div className="actions"><Link href="/modeles" className="btn">Voir les modèles</Link></div>
 
         <h2>Comment ça marche</h2>
         <div className="grille">
