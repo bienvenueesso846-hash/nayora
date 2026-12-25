@@ -1156,3 +1156,45 @@ model Fichier {
   @@index([prestationId, role])
   @@map("prestation_fichiers")
 }
+
+// Boutique de modèles (classeurs Excel / Google Sheets). Catalogue public, fichiers livrés après achat.
+// Additif : ne touche ni `prestations`, ni `commandes`, ni les comptes.
+model Modele {
+  id          String          @id @default(cuid())
+  slug        String          @unique
+  titre       String
+  description String          @default("")
+  /// "ordinateur" | "telephone"
+  appareil    String          @default("ordinateur")
+  /// "essentiel" | "complet" | "entreprise"
+  contenu     String          @default("complet")
+  /// "pastel" | "foret" | "nuit" | "terracotta"
+  couleur     String          @default("pastel")
+  prixFcfa    Int
+  publie      Boolean         @default(false)
+  ordre       Int             @default(0)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @default(now()) @updatedAt
+  fichiers    ModeleFichier[]
+
+  @@index([publie, ordre])
+  @@map("modeles")
+}
+
+model ModeleFichier {
+  id        String   @id @default(cuid())
+  modeleId  String
+  modele    Modele   @relation(fields: [modeleId], references: [id], onDelete: Cascade)
+  /// "demo" | "vierge" | "guide" | "apercu" (image montrée sur le catalogue)
+  role      String
+  /// Pour un aperçu : le nom de la page montrée (« Synthèse », « Ventes »…)
+  legende   String   @default("")
+  ordre     Int      @default(0)
+  nom       String
+  type      String
+  taille    Int
+  createdAt DateTime @default(now())
+
+  @@index([modeleId, role])
+  @@map("modele_fichiers")
+}

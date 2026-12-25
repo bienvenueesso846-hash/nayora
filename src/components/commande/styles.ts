@@ -42,5 +42,16 @@ export const CSS = `
 .cmd .etat[data-s=annulee]{background:#ff8f8f22;color:var(--err)}
 .cmd dl{display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:8px 16px;font-size:14px}
 .cmd dt{opacity:.65}.cmd dd{margin:0;white-space:pre-wrap;word-break:break-word}
+.cmd button.carte{font:inherit;color:inherit;text-align:left;cursor:pointer}
+.cmd .modele[data-actif=true]{border-color:var(--or);box-shadow:0 0 0 1px var(--or)}
+.cmd .vignette{width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top left;border-radius:10px;background:#fff}
+.cmd .demo{margin-top:48px;padding-top:8px;scroll-margin-top:16px}
+.cmd .onglets{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.cmd .onglet{padding:8px 16px;border-radius:99px;border:1px solid #ffffff2e;background:none;color:var(--papier);font:600 14px var(--sans);cursor:pointer}
+.cmd .onglet[data-actif=true]{background:var(--or);color:#17130a;border-color:var(--or)}
+.cmd .grande{width:100%;height:auto;border-radius:14px;border:1px solid #ffffff1f;background:#fff}
+.cmd select{width:100%;padding:12px 14px;border-radius:12px;border:1px solid #ffffff2e;background:#0f1118;color:var(--papier);font:inherit}
+.cmd input[type=number]{width:100%;padding:12px 14px;border-radius:12px;border:1px solid #ffffff2e;background:#0f1118;color:var(--papier);font:inherit}
+.cmd .trois{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
 @media(max-width:560px){.cmd dl{grid-template-columns:1fr}.cmd dt{margin-top:8px}}
 `;
