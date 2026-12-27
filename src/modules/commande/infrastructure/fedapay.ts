@@ -7,6 +7,8 @@ export interface Transaction {
   readonly commandeId: string;
   /** Renseigné pour une prestation du catalogue (vide pour l'ancien système de plans). */
   readonly prestationId: string;
+  /** Renseigné pour l'achat d'un modèle. */
+  readonly achatId: string;
   readonly userId: string;
   /**
    * Réponse brute de FedaPay. Sert uniquement à journaliser le motif d'un refus :
@@ -52,6 +54,7 @@ export async function lireTransaction(id: string, f: Fetch = fetch): Promise<Tra
     amount: Number(t.amount),
     commandeId: String(meta.commandeId ?? ""),
     prestationId: String(meta.prestationId ?? ""),
+    achatId: String(meta.achatId ?? ""),
     userId: String(meta.userId ?? ""),
     brut: t,
   };
@@ -64,6 +67,8 @@ export async function creerPaiement(
     commandeId?: string;
     /** Prestation du catalogue : mutuellement exclusif avec commandeId. */
     prestationId?: string;
+    /** Achat d'un modèle : mutuellement exclusif avec commandeId et prestationId. */
+    achatId?: string;
     userId: string;
     retour: string;
     description?: string;
@@ -79,9 +84,11 @@ export async function creerPaiement(
         currency: { iso: "XOF" },
         callback_url: p.retour,
         customer: { email: p.email },
-        custom_metadata: p.prestationId
-          ? { prestationId: p.prestationId, userId: p.userId }
-          : { commandeId: p.commandeId, userId: p.userId },
+        custom_metadata: p.achatId
+          ? { achatId: p.achatId, userId: p.userId }
+          : p.prestationId
+            ? { prestationId: p.prestationId, userId: p.userId }
+            : { commandeId: p.commandeId, userId: p.userId },
       }),
     }, f),
   );

@@ -28,4 +28,14 @@ describe("FedaPay", () => {
     await expect(lireTransaction("../customers", f)).rejects.toThrow();
     expect(f).not.toHaveBeenCalled();
   });
+
+  it("marque une transaction d'achat de modèle avec achatId", async () => {
+    vi.stubEnv("FEDAPAY_SECRET_KEY", "sk_test");
+    const f = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(reponse({ "v1/transaction": { id: 7 } }))
+      .mockResolvedValueOnce(reponse({ url: "https://exemple.test/p" }));
+    await creerPaiement({ montant: 1000, email: "a@b.test", achatId: "a1", userId: "u1", retour: "https://x.test/r" }, f);
+    const corps = JSON.parse(String(f.mock.calls[0]?.[1]?.body)) as { custom_metadata: Record<string, string> };
+    expect(corps.custom_metadata).toEqual({ achatId: "a1", userId: "u1" });
+  });
 });

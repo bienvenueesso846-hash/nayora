@@ -17,6 +17,7 @@ export async function Haut() {
       <Link href="/" className="logo">NAYORA<i>✦</i></Link>
       <nav aria-label="Navigation">
         <Link href="/modeles">Modèles</Link>
+        {user ? <Link href="/achats">Mes achats</Link> : null}
         {user ? <Link href="/commandes">Mes commandes</Link> : null}
         {user && estAdmin(user.email) ? <Link href="/admin/commandes">Administration</Link> : null}
         {user && estAdmin(user.email) ? <Link href="/admin/modeles">Modèles (admin)</Link> : null}

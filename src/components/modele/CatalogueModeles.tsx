@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { LIBELLE_APPAREIL, LIBELLE_CONTENU, LIBELLE_COULEUR } from "@/modules/modele/domain/modele";
 import type { ModeleVue } from "@/modules/modele/infrastructure/modeles";
+import { AcheterModele } from "./AcheterModele";
 
 const image = (id: string) => `/api/modeles/apercu/${id}`;
 
 /** Catalogue des modèles : un clic sur une carte fait apparaître sa démo en bas de la page. */
-export function CatalogueModeles({ modeles, initial }: { modeles: readonly ModeleVue[]; initial?: string }) {
+export function CatalogueModeles({ modeles, initial, paiementOuvert }: { modeles: readonly ModeleVue[]; initial?: string; paiementOuvert: boolean }) {
   const [slug, setSlug] = useState<string | null>(modeles.some((m) => m.slug === initial) ? (initial ?? null) : null);
   const [page, setPage] = useState(0);
   const demo = useRef<HTMLElement>(null);
@@ -66,7 +67,7 @@ export function CatalogueModeles({ modeles, initial }: { modeles: readonly Model
               <b>Vous recevez en un seul téléchargement :</b> le fichier démo (données fictives), le fichier vierge à votre nom, et le guide PDF d&apos;une page. Fonctionne sur Excel et Google Sheets.
             </div>
             <p className="prix">{choisi.prixFcfa.toLocaleString("fr-FR")} FCFA</p>
-            <p className="petit">L&apos;achat en ligne ouvre très bientôt. Reviens voir cette page.</p>
+            <AcheterModele slug={choisi.slug} titre={choisi.titre} prixFcfa={choisi.prixFcfa} ouvert={paiementOuvert} />
           </>
         ) : (
           <p className="petit">Choisis un modèle ci-dessus : sa démo s&apos;affiche ici.</p>

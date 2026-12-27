@@ -151,7 +151,7 @@ export async function supprimerModele(c: Contexte, id: string): Promise<{ ok: tr
   return r.count === 1 ? { ok: true } : { ok: false, erreur: "introuvable" };
 }
 
-const cle = (modeleId: string, fichierId: string) => `modeles/${modeleId}/${fichierId}`;
+export const cle = (modeleId: string, fichierId: string) => `modeles/${modeleId}/${fichierId}`;
 
 /**
  * Reçoit le paquet ZIP d'un modèle et range chaque fichier d'après son nom

@@ -1198,3 +1198,25 @@ model ModeleFichier {
   @@index([modeleId, role])
   @@map("modele_fichiers")
 }
+
+/// Achat d'un modèle : un client, un modèle, le nom de son commerce (écrit dans son fichier vierge).
+model AchatModele {
+  id             String    @id @default(cuid())
+  userId         String
+  modeleId       String
+  /// Titre du modèle au moment de l'achat : « Mes achats » reste lisible même si le modèle est retiré.
+  titre          String
+  nomSalon       String
+  /// Prix copié du catalogue à la création : un changement de tarif ne touche pas un achat en cours.
+  prixFcfa       Int
+  /// "a_payer" | "paye"
+  statut         String    @default("a_payer")
+  transactionIds String[]  @default([])
+  payeAt         DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([modeleId])
+  @@map("achats_modeles")
+}
