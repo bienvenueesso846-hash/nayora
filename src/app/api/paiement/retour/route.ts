@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { validerTransaction, type EtatPaiement } from "@/modules/commande/infrastructure/commandes";
+import { validerPaiementAchat } from "@/modules/modele/infrastructure/achats";
 import { validerPaiementPrestation } from "@/modules/prestation/infrastructure/prestations";
 
 export const runtime = "nodejs";
@@ -20,6 +21,12 @@ export async function GET(request: Request) {
     if (p.prestationId) return NextResponse.redirect(new URL(`/commandes/${p.prestationId}?paiement=${PARAM[p.etat]}`, request.url));
   } catch (error) {
     console.error("[paiement] vérification d'une prestation échouée", id, error);
+  }
+  try {
+    const a = await validerPaiementAchat(id);
+    if (a.achatId) return NextResponse.redirect(new URL(`/achats/${a.achatId}?paiement=${PARAM[a.etat]}`, request.url));
+  } catch (error) {
+    console.error("[paiement] vérification d'un achat échouée", id, error);
   }
   let etat: EtatPaiement = "inconnue";
   try {

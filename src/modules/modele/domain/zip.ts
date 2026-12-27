@@ -1,4 +1,4 @@
-import { inflateRawSync } from "node:zlib";
+import { deflateRawSync, inflateRawSync } from "node:zlib";
 
 /** Lecture minimale d'un fichier ZIP (stockage simple ou deflate), sans dépendance. */
 export interface EntreeZip {
@@ -69,4 +69,63 @@ export function lireZip(buf: Buffer, limites: LimitesZip = LIMITES): EntreeZip[]
     sortie.push({ nom, donnees });
   }
   return sortie;
+}
+
+const TABLE_CRC = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(b: Buffer): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < b.length; i++) c = (TABLE_CRC[(c ^ (b[i] ?? 0)) & 0xff] ?? 0) ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+/** Écrit un ZIP (deflate, noms en UTF-8), sans dépendance. */
+export function ecrireZip(entrees: readonly EntreeZip[]): Buffer {
+  const locaux: Buffer[] = [];
+  const centraux: Buffer[] = [];
+  let decalage = 0;
+  for (const e of entrees) {
+    const nom = Buffer.from(e.nom, "utf8");
+    const pack = deflateRawSync(e.donnees);
+    const crc = crc32(e.donnees);
+    const l = Buffer.alloc(30);
+    l.writeUInt32LE(0x04034b50, 0);
+    l.writeUInt16LE(20, 4);
+    l.writeUInt16LE(0x0800, 6);
+    l.writeUInt16LE(8, 8);
+    l.writeUInt32LE(crc, 14);
+    l.writeUInt32LE(pack.length, 18);
+    l.writeUInt32LE(e.donnees.length, 22);
+    l.writeUInt16LE(nom.length, 26);
+    locaux.push(l, nom, pack);
+    const c = Buffer.alloc(46);
+    c.writeUInt32LE(0x02014b50, 0);
+    c.writeUInt16LE(20, 4);
+    c.writeUInt16LE(20, 6);
+    c.writeUInt16LE(0x0800, 8);
+    c.writeUInt16LE(8, 10);
+    c.writeUInt32LE(crc, 16);
+    c.writeUInt32LE(pack.length, 20);
+    c.writeUInt32LE(e.donnees.length, 24);
+    c.writeUInt16LE(nom.length, 28);
+    c.writeUInt32LE(decalage, 42);
+    centraux.push(c, nom);
+    decalage += 30 + nom.length + pack.length;
+  }
+  const centre = Buffer.concat(centraux);
+  const fin = Buffer.alloc(22);
+  fin.writeUInt32LE(0x06054b50, 0);
+  fin.writeUInt16LE(entrees.length, 8);
+  fin.writeUInt16LE(entrees.length, 10);
+  fin.writeUInt32LE(centre.length, 12);
+  fin.writeUInt32LE(decalage, 16);
+  return Buffer.concat([...locaux, centre, fin]);
 }
