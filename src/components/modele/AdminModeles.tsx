@@ -27,6 +27,7 @@ export function AdminModeles({ modeles }: { modeles: readonly ModeleAdmin[] }) {
   const routeur = useRouter();
   const [retour, setRetour] = useState<Retour>(null);
   const [occupe, setOccupe] = useState(false);
+  const [edition, setEdition] = useState<string | null>(null);
 
   async function agir(f: () => Promise<Retour>) {
     setOccupe(true);
@@ -75,6 +76,27 @@ export function AdminModeles({ modeles }: { modeles: readonly ModeleAdmin[] }) {
     });
   }
 
+  function modifier(e: FormEvent<HTMLFormElement>, m: ModeleAdmin) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    void agir(async () => {
+      const r = await appeler(`/api/admin/modeles/${m.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          titre: String(f.get("titre") ?? ""),
+          description: String(f.get("description") ?? ""),
+          appareil: String(f.get("appareil")),
+          contenu: String(f.get("contenu")),
+          couleur: String(f.get("couleur")),
+          prixFcfa: Number(f.get("prix")),
+        }),
+      });
+      if (r.ok) setEdition(null);
+      return r.ok ? { ton: "ok", texte: "Modifications enregistrées." } : { ton: "erreur", texte: message(r.corps, "Modification impossible.") };
+    });
+  }
+
   function publier(m: ModeleAdmin, valeur: boolean) {
     void agir(async () => {
       const r = await appeler(`/api/admin/modeles/${m.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ publie: valeur }) });
@@ -120,6 +142,26 @@ export function AdminModeles({ modeles }: { modeles: readonly ModeleAdmin[] }) {
             démo {coche(m.fichiers.demo)} · vierge {coche(m.fichiers.vierge)} · guide {coche(m.fichiers.guide)} · {m.fichiers.apercus} aperçu(s)
           </span>
           {m.manques.length > 0 ? <span className="petit">Il manque : {m.manques.join(", ")}.</span> : null}
+          {m.description ? <span className="petit">{m.description}</span> : null}
+          {edition === m.id ? (
+            <form onSubmit={(e) => modifier(e, m)}>
+              <label htmlFor={`t-${m.id}`}>Titre</label>
+              <input id={`t-${m.id}`} name="titre" type="text" required minLength={3} maxLength={80} defaultValue={m.titre} />
+              <label htmlFor={`d-${m.id}`}>Description</label>
+              <textarea id={`d-${m.id}`} name="description" maxLength={600} defaultValue={m.description} />
+              <div className="trois">
+                <div><label htmlFor={`a-${m.id}`}>Appareil</label><select id={`a-${m.id}`} name="appareil" defaultValue={m.appareil}>{APPAREILS.map((a) => <option key={a} value={a}>{LIBELLE_APPAREIL[a]}</option>)}</select></div>
+                <div><label htmlFor={`c-${m.id}`}>Contenu</label><select id={`c-${m.id}`} name="contenu" defaultValue={m.contenu}>{CONTENUS.map((a) => <option key={a} value={a}>{LIBELLE_CONTENU[a]}</option>)}</select></div>
+                <div><label htmlFor={`k-${m.id}`}>Couleur</label><select id={`k-${m.id}`} name="couleur" defaultValue={m.couleur}>{COULEURS.map((a) => <option key={a} value={a}>{LIBELLE_COULEUR[a]}</option>)}</select></div>
+              </div>
+              <label htmlFor={`p-${m.id}`}>Prix (FCFA)</label>
+              <input id={`p-${m.id}`} name="prix" type="number" required min={500} max={200000} step={100} defaultValue={m.prixFcfa} />
+              <div className="actions">
+                <button type="submit" className="btn" disabled={occupe}>Enregistrer</button>
+                <button type="button" className="lien" disabled={occupe} onClick={() => setEdition(null)}>Annuler</button>
+              </div>
+            </form>
+          ) : null}
           <label htmlFor={`z-${m.id}`}>Paquet ZIP<span className="aide">demo.xlsx, vierge.xlsx, guide.pdf, apercu-01-Synthese.png, apercu-02-Ventes.png… (4 Mo au plus)</span></label>
           <input id={`z-${m.id}`} type="file" accept=".zip,application/zip" disabled={occupe} onChange={(e) => { paquet(m.id, e.target.files?.[0]); e.target.value = ""; }} />
           <div className="actions">
@@ -128,6 +170,7 @@ export function AdminModeles({ modeles }: { modeles: readonly ModeleAdmin[] }) {
             ) : (
               <button type="button" className="btn" disabled={occupe || m.manques.length > 0} onClick={() => publier(m, true)}>Publier</button>
             )}
+            <button type="button" className="lien" disabled={occupe} onClick={() => setEdition(edition === m.id ? null : m.id)}>Modifier</button>
             <button type="button" className="lien" disabled={occupe} onClick={() => supprimer(m)}>Supprimer</button>
           </div>
         </article>
