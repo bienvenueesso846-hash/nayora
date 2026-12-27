@@ -18,6 +18,8 @@ CREATE INDEX "achats_modeles_modeleId_idx" ON "achats_modeles"("modeleId");
 
 -- Chaque client ne voit que ses achats ; le propriétaire (contexte posé par le serveur) voit tout.
 ALTER TABLE "achats_modeles" ENABLE ROW LEVEL SECURITY;
+-- FORCE : le rôle applicatif est propriétaire de la table ; sans cela il contournerait la politique.
+ALTER TABLE "achats_modeles" FORCE ROW LEVEL SECURITY;
 CREATE POLICY achats_modeles_acces ON "achats_modeles"
   USING ("userId" = nullif(current_setting('app.current_user_id', true), '') OR current_setting('app.current_admin', true) = 'on')
   WITH CHECK ("userId" = nullif(current_setting('app.current_user_id', true), '') OR current_setting('app.current_admin', true) = 'on');
