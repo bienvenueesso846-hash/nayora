@@ -18,7 +18,6 @@ export async function Haut() {
       <nav aria-label="Navigation">
         <Link href="/modeles">Modèles</Link>
         {user ? <Link href="/achats">Mes achats</Link> : null}
-        {user ? <Link href="/commandes">Mes commandes</Link> : null}
         {user && estAdmin(user.email) ? <Link href="/admin/commandes">Administration</Link> : null}
         {user && estAdmin(user.email) ? <Link href="/admin/modeles">Modèles (admin)</Link> : null}
         {user ? (
