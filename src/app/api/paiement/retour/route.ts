@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { validerTransaction, type EtatPaiement } from "@/modules/commande/infrastructure/commandes";
+import type { EtatPaiement } from "@/modules/commande/infrastructure/commandes";
 import { validerPaiementAchat } from "@/modules/modele/infrastructure/achats";
 import { validerPaiementPrestation } from "@/modules/prestation/infrastructure/prestations";
 
@@ -16,7 +16,7 @@ const PARAM: Record<EtatPaiement, string> = {
 export async function GET(request: Request) {
   const id = new URL(request.url).searchParams.get("id") ?? "";
   if (!/^\d+$/.test(id)) console.error("[paiement] retour sans identifiant de transaction valide", new URL(request.url).search);
-  // Une prestation du catalogue d'abord ; sinon l'ancien parcours de plans.
+  // Une prestation déjà payée d'avant, sinon un achat de modèle.
   try {
     const p = await validerPaiementPrestation(id);
     if (p.prestationId) return NextResponse.redirect(new URL(`/commandes/${p.prestationId}?paiement=${PARAM[p.etat]}`, request.url));
@@ -29,11 +29,5 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error("[paiement] vérification d'un achat échouée", id, error);
   }
-  let etat: EtatPaiement = "inconnue";
-  try {
-    etat = await validerTransaction(id);
-  } catch (error) {
-    console.error("[paiement] vérification échouée", id, error);
-  }
-  return NextResponse.redirect(new URL(`/creer?paiement=${PARAM[etat]}`, request.url));
+  return NextResponse.redirect(new URL("/achats?paiement=inconnue", request.url));
 }

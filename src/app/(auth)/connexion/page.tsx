@@ -19,8 +19,8 @@ export default async function LoginPage({
   searchParams: { error?: string; next?: string };
 }) {
   // Le client revient là où il voulait aller (une commande, un produit) ; sinon au catalogue.
-  const suite = suiteSure(searchParams.next, "/commander");
-  const query = suite === "/commander" ? "" : `?next=${encodeURIComponent(suite)}`;
+  const suite = suiteSure(searchParams.next, "/modeles");
+  const query = suite === "/modeles" ? "" : `?next=${encodeURIComponent(suite)}`;
   const user = await getSessionUser();
   if (user) redirect(suite);
 

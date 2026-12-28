@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { validerTransaction } from "@/modules/commande/infrastructure/commandes";
 import { validerPaiementAchat } from "@/modules/modele/infrastructure/achats";
 import { validerPaiementPrestation } from "@/modules/prestation/infrastructure/prestations";
 
@@ -19,7 +18,6 @@ export async function POST(request: Request) {
     if (p.prestationId) return NextResponse.json({ ok: true });
     const a = await validerPaiementAchat(id);
     if (a.achatId) return NextResponse.json({ ok: true });
-    await validerTransaction(id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("[paiement] webhook échoué", error);
