@@ -14,8 +14,8 @@ export default async function RegisterPage({
   searchParams: { error?: string; name?: string; email?: string; org?: string; next?: string };
 }) {
   // Le client revient là où il voulait aller (une commande, un produit) ; sinon au catalogue.
-  const suite = suiteSure(searchParams.next, "/commander");
-  const query = suite === "/commander" ? "" : `?next=${encodeURIComponent(suite)}`;
+  const suite = suiteSure(searchParams.next, "/modeles");
+  const query = suite === "/modeles" ? "" : `?next=${encodeURIComponent(suite)}`;
   const current = await getSessionUser();
   // Déjà connecté : on le dit, au lieu de sauter sans explication vers la création.
   if (current) {
