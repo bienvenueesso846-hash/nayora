@@ -15,6 +15,7 @@ const PARAM: Record<EtatPaiement, string> = {
 
 export async function GET(request: Request) {
   const id = new URL(request.url).searchParams.get("id") ?? "";
+  if (!/^\d+$/.test(id)) console.error("[paiement] retour sans identifiant de transaction valide", new URL(request.url).search);
   // Une prestation du catalogue d'abord ; sinon l'ancien parcours de plans.
   try {
     const p = await validerPaiementPrestation(id);

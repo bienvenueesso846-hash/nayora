@@ -72,12 +72,19 @@ export async function validerPaiementAchat(transactionId: string): Promise<{ eta
     console.error("[achat] lecture FedaPay impossible", transactionId, error);
     return { etat: "inconnue", achatId: null };
   }
-  if (!tx.userId || !tx.achatId) return { etat: "inconnue", achatId: null };
+  if (!tx.userId || !tx.achatId) {
+    // Pas un achat de modèle (ou métadonnées absentes) : on le dit dans les journaux pour pouvoir diagnostiquer.
+    console.error("[achat] transaction sans achat rattaché", JSON.stringify({ id: tx.id, status: tx.status, metaUser: Boolean(tx.userId), metaAchat: Boolean(tx.achatId), metaPrestation: Boolean(tx.prestationId), metaCommande: Boolean(tx.commandeId) }));
+    return { etat: "inconnue", achatId: null };
+  }
 
   const r = await avecClient(tx.userId, async (db) => {
     const l = await db.achatModele.findFirst({ where: { id: tx.achatId, userId: tx.userId, transactionIds: { has: tx.id } } });
     const v = l ? vue(l) : null;
-    if (!v) return { etat: "inconnue" as EtatPaiement, achatId: null, nouveau: null };
+    if (!v) {
+      console.error("[achat] achat introuvable pour cette transaction", JSON.stringify({ id: tx.id, achatId: tx.achatId }));
+      return { etat: "inconnue" as EtatPaiement, achatId: null, nouveau: null };
+    }
     const decision = decisionAchat(v.statut, v.prixFcfa, tx);
     if (decision === "deja_paye") return { etat: "payee" as EtatPaiement, achatId: v.id, nouveau: null };
     if (decision !== "marquer_paye") {
