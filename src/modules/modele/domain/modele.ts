@@ -20,7 +20,7 @@ export const estCouleur = (v: unknown): v is Couleur => typeof v === "string" &&
 
 export const SchemaModele = z.object({
   titre: z.string().trim().min(3, "Titre trop court").max(80),
-  description: z.string().trim().max(600).default(""),
+  description: z.string().trim().max(4000).default(""),
   appareil: z.enum(APPAREILS),
   contenu: z.enum(CONTENUS),
   couleur: z.enum(COULEURS),

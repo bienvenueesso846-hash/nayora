@@ -120,8 +120,8 @@ export function AdminModeles({ modeles }: { modeles: readonly ModeleAdmin[] }) {
       <form onSubmit={creer}>
         <label htmlFor="titre">Titre<span className="aide">Exemple : Budget petite entreprise, pastel, ordinateur</span></label>
         <input id="titre" name="titre" type="text" required minLength={3} maxLength={80} />
-        <label htmlFor="description">Description (facultatif)</label>
-        <textarea id="description" name="description" maxLength={600} />
+        <label htmlFor="description">Description (facultatif) <span className="aide">Premier paragraphe = accroche. « ## » pour un titre, « • » pour une puce.</span></label>
+        <textarea id="description" name="description" maxLength={4000} rows={10} />
         <div className="trois">
           <div><label htmlFor="appareil">Appareil</label><select id="appareil" name="appareil">{APPAREILS.map((a) => <option key={a} value={a}>{LIBELLE_APPAREIL[a]}</option>)}</select></div>
           <div><label htmlFor="contenu">Contenu</label><select id="contenu" name="contenu" defaultValue="complet">{CONTENUS.map((a) => <option key={a} value={a}>{LIBELLE_CONTENU[a]}</option>)}</select></div>
@@ -142,13 +142,13 @@ export function AdminModeles({ modeles }: { modeles: readonly ModeleAdmin[] }) {
             démo {coche(m.fichiers.demo)} · vierge {coche(m.fichiers.vierge)} · guide {coche(m.fichiers.guide)} · {m.fichiers.apercus} aperçu(s)
           </span>
           {m.manques.length > 0 ? <span className="petit">Il manque : {m.manques.join(", ")}.</span> : null}
-          {m.description ? <span className="petit">{m.description}</span> : null}
+          {m.description ? <span className="petit">{m.description.split(/\n\s*\n/)[0]}</span> : null}
           {edition === m.id ? (
             <form onSubmit={(e) => modifier(e, m)}>
               <label htmlFor={`t-${m.id}`}>Titre</label>
               <input id={`t-${m.id}`} name="titre" type="text" required minLength={3} maxLength={80} defaultValue={m.titre} />
               <label htmlFor={`d-${m.id}`}>Description</label>
-              <textarea id={`d-${m.id}`} name="description" maxLength={600} defaultValue={m.description} />
+              <textarea id={`d-${m.id}`} name="description" maxLength={4000} rows={10} defaultValue={m.description} />
               <div className="trois">
                 <div><label htmlFor={`a-${m.id}`}>Appareil</label><select id={`a-${m.id}`} name="appareil" defaultValue={m.appareil}>{APPAREILS.map((a) => <option key={a} value={a}>{LIBELLE_APPAREIL[a]}</option>)}</select></div>
                 <div><label htmlFor={`c-${m.id}`}>Contenu</label><select id={`c-${m.id}`} name="contenu" defaultValue={m.contenu}>{CONTENUS.map((a) => <option key={a} value={a}>{LIBELLE_CONTENU[a]}</option>)}</select></div>

@@ -53,5 +53,6 @@ export const CSS = `
 .cmd select{width:100%;padding:12px 14px;border-radius:12px;border:1px solid #ffffff2e;background:#0f1118;color:var(--papier);font:inherit}
 .cmd input[type=number]{width:100%;padding:12px 14px;border-radius:12px;border:1px solid #ffffff2e;background:#0f1118;color:var(--papier);font:inherit}
 .cmd .trois{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.cmd .desc{max-width:44em;margin:8px 0 20px}.cmd .desc-titre{font:700 20px/1.25 var(--serif);margin:26px 0 8px;color:var(--or2)}.cmd .desc-texte{margin:8px 0;opacity:.85}.cmd .desc-liste{margin:8px 0;padding-left:20px;display:grid;gap:6px;opacity:.9}.cmd .desc-liste li::marker{color:var(--or)}
 @media(max-width:560px){.cmd dl{grid-template-columns:1fr}.cmd dt{margin-top:8px}}
 `;
