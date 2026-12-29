@@ -4,18 +4,18 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
   title: {
-    default: "NAYORA — Vos créations digitales, fabriquées sur commande",
+    default: "NAYORA · Modèles de gestion pour petits commerces",
     template: "%s · NAYORA",
   },
   description:
-    "Commandez affiches, flyers, pages de vente et documents : vous décrivez votre besoin, vous payez, puis vous téléchargez votre création fabriquée à la main.",
+    "Modèles Excel et Google Sheets prêts à l'emploi : ventes, stock, crédits clients, dépenses. Essayez la démo gratuite.",
   openGraph: {
     type: "website",
     locale: "fr_FR",
     siteName: "NAYORA",
-    title: "NAYORA — Vos créations digitales, fabriquées sur commande",
+    title: "NAYORA · Modèles de gestion pour petits commerces",
     description:
-      "Choisissez un produit, décrivez votre besoin, payez, téléchargez.",
+      "Sachez en 2 minutes par jour si votre commerce gagne de l'argent.",
   },
   robots: { index: true, follow: true },
 };
