@@ -75,8 +75,18 @@ const CSS = `
 .acc .final h2{font:700 clamp(26px,4vw,38px)/1.15 var(--serif);margin:0 0 10px}
 .acc .pied{max-width:1100px;margin:56px auto 0;padding:24px clamp(16px,4vw,32px) 0;border-top:1px solid #ffffff14;font-size:12px;opacity:.55}
 .acc .pied a{text-decoration:underline}
+.acc .voeux{position:relative;overflow:hidden;text-align:center;padding:14px 48px;background:linear-gradient(110deg,#2a1d12,#3a2616,#2a1d12);border-bottom:1px solid #d6b25e55;font-size:15px}
+.acc .voeux b{font:700 18px var(--serif);color:var(--or2);display:block}
+.acc .voeux span{opacity:.85}
+.acc .voeux i{position:absolute;top:-24px;font-style:normal;font-size:18px;opacity:.85;animation:petale 7s linear infinite}
+.acc .voeux i:nth-child(1){left:6%;animation-delay:0s}.acc .voeux i:nth-child(2){left:20%;animation-delay:2.2s;font-size:14px}.acc .voeux i:nth-child(3){left:36%;animation-delay:4.4s}.acc .voeux i:nth-child(4){left:58%;animation-delay:1.1s;font-size:14px}.acc .voeux i:nth-child(5){left:74%;animation-delay:3.3s}.acc .voeux i:nth-child(6){left:90%;animation-delay:5.5s;font-size:14px}
+@keyframes petale{0%{transform:translateY(0) rotate(0);opacity:0}15%{opacity:.9}100%{transform:translateY(90px) rotate(200deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.acc .voeux i{animation:none;top:8px}}
 @media(prefers-reduced-motion:reduce){.acc .hero .fond img{animation:none}.acc .hero .fond img:not(:first-child){display:none}}
 `;
+
+// Bandeau de vœux : affiché jusqu'au 10 janvier 2027 inclus, puis disparaît seul.
+const voeuxActifs = () => Date.now() < Date.UTC(2027, 0, 11);
 
 export default async function HomePage() {
   let modeles: ModeleVue[] = [];
@@ -89,6 +99,14 @@ export default async function HomePage() {
     <main className="cmd acc" style={{ padding: 0 }}>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <Haut />
+
+      {voeuxActifs() ? (
+        <div className="voeux" role="note">
+          <i aria-hidden="true">🌸</i><i aria-hidden="true">🌺</i><i aria-hidden="true">🌼</i><i aria-hidden="true">🌸</i><i aria-hidden="true">🌺</i><i aria-hidden="true">🌼</i>
+          <b>Bonne et heureuse année 2027 !</b>
+          <span>Toute l&apos;équipe NAYORA vous souhaite une année de ventes et de chiffres clairs.</span>
+        </div>
+      ) : null}
 
       <section className="hero">
         <div className="fond" aria-hidden="true">
