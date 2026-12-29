@@ -67,11 +67,11 @@ export function personnaliserXlsx(xlsx: Buffer, nom: string): Buffer {
   }
 }
 
-/** Contenu du téléchargement : démo, vierge à son nom, guide. */
+/** Contenu du téléchargement : vierge nommé d'après le commerce (ex. mobooz.xlsx), démo, guide. */
 export function composerLivraison(titre: string, nomSalon: string, f: { demo?: Buffer; vierge?: Buffer; guide?: Buffer }): { nom: string; donnees: Buffer } {
   const base = slugifier(titre);
   const entrees: EntreeZip[] = [];
-  if (f.vierge) entrees.push({ nom: `${base}-${slugifier(nomSalon)}.xlsx`, donnees: personnaliserXlsx(f.vierge, nomSalon) });
+  if (f.vierge) entrees.push({ nom: `${slugifier(nomSalon) || "vierge"}.xlsx`, donnees: personnaliserXlsx(f.vierge, nomSalon) });
   if (f.demo) entrees.push({ nom: `${base}-demo.xlsx`, donnees: f.demo });
   if (f.guide) entrees.push({ nom: `${base}-guide.pdf`, donnees: f.guide });
   return { nom: `nayora-${base}.zip`, donnees: ecrireZip(entrees) };

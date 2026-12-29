@@ -55,7 +55,7 @@ describe("livraison", () => {
     const l = composerLivraison("Coiffure et beauté", "Salon Belle Étoile", { demo: classeur("'Paramètres'!$B$6"), vierge: classeur("'Paramètres'!$B$6"), guide: Buffer.from("%PDF") });
     expect(l.nom).toBe("nayora-coiffure-et-beaute.zip");
     const noms = lireZip(l.donnees).map((e) => e.nom);
-    expect(noms).toEqual(["coiffure-et-beaute-salon-belle-etoile.xlsx", "coiffure-et-beaute-demo.xlsx", "coiffure-et-beaute-guide.pdf"]);
+    expect(noms).toEqual(["salon-belle-etoile.xlsx", "coiffure-et-beaute-demo.xlsx", "coiffure-et-beaute-guide.pdf"]);
     const vierge = lireZip(l.donnees)[0]!.donnees;
     expect(feuille(vierge, "xl/worksheets/sheet2.xml")).toContain("Salon Belle Étoile");
     expect(feuille(lireZip(l.donnees)[1]!.donnees, "xl/worksheets/sheet2.xml")).not.toContain("Belle");
