@@ -1,5 +1,6 @@
 "use client";
 
+import { Description } from "./Description";
 import { useEffect, useRef, useState } from "react";
 import { LIBELLE_APPAREIL, LIBELLE_CONTENU, LIBELLE_COULEUR } from "@/modules/modele/domain/modele";
 import type { ModeleVue } from "@/modules/modele/infrastructure/modeles";
@@ -49,7 +50,7 @@ export function CatalogueModeles({ modeles, initial, paiementOuvert }: { modeles
           <>
             <p className="sur">Démo</p>
             <h2>{choisi.titre}</h2>
-            {choisi.description ? <p className="chapo">{choisi.description}</p> : null}
+            {choisi.description ? <Description texte={choisi.description} /> : null}
             {choisi.apercus.length > 0 ? (
               <>
                 <div className="onglets" role="tablist" aria-label="Pages du modèle">
@@ -70,7 +71,7 @@ export function CatalogueModeles({ modeles, initial, paiementOuvert }: { modeles
             <AcheterModele slug={choisi.slug} titre={choisi.titre} prixFcfa={choisi.prixFcfa} ouvert={paiementOuvert} />
           </>
         ) : (
-          <p className="petit">Choisis un modèle ci-dessus : sa démo s&apos;affiche ici.</p>
+          <p className="petit">Choisissez un modèle ci-dessus : sa démo s&apos;affiche ici.</p>
         )}
       </section>
     </>

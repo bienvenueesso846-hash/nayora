@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AideChat } from "@/components/commande/AideChat";
 import { Haut } from "@/components/commande/Haut";
+import { accroche } from "@/components/modele/Description";
 import { listerPublies, type ModeleVue } from "@/modules/modele/infrastructure/modeles";
 import { FAQ } from "@/modules/prestation/domain/assistant";
 
@@ -148,7 +149,7 @@ export default async function HomePage() {
                   <img src={`/api/modeles/apercu/${m.apercus[0].id}`} alt={`Aperçu de ${m.titre}`} loading="lazy" />
                 ) : null}
                 <b>{m.titre}</b>
-                <span>{m.description}</span>
+                <span>{accroche(m.description)}</span>
                 <span className="prix">{m.prixFcfa.toLocaleString("fr-FR")} FCFA</span>
               </Link>
             ))}
